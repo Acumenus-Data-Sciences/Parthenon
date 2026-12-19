@@ -166,7 +166,7 @@ def _row_normalize(P: np.ndarray) -> np.ndarray:
     """Normalize rows to sum to 1."""
     row_sums = P.sum(axis=1, keepdims=True)
     row_sums = np.where(row_sums == 0, 1.0, row_sums)
-    return P / row_sums
+    return np.asarray(P / row_sums)
 
 
 def snf_fuse(
