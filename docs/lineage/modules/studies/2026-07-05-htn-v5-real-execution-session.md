@@ -1,3 +1,24 @@
+---
+doc_type: lineage
+status: historical
+date: 2026-07-05
+owner: acumenus
+module: studies
+lineage_anchor: true
+supersedes: []
+superseded_by: null
+related_code:
+  - docs/research/CLAUDE_PROMPT_v5.md
+  - docs/research/CHANGELOG_v4_to_v5.md
+  - backend/app/Console/Commands/StudyHtnV4.php
+  - backend/app/Services/RService.php
+  - darkstar/api/overlap_weighting.R
+  - scripts/sql/htn-v5-analysis-n-bp.sql
+  - scripts/sql/htn-v5-analysis-q-visit-split.sql
+related_prs:
+  - 374
+  - 375
+---
 # Hypertension Outcomes Program v5 — From Frontend Fixtures to a Fully Real, CDM-Executed Study
 
 **Date:** 2026-07-04 → 2026-07-05

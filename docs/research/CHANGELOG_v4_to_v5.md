@@ -1,3 +1,17 @@
+---
+doc_type: research
+status: active
+date: 2026-07-03
+owner: acumenus
+module: hypertension-v5
+lineage_anchor: false
+supersedes: []
+superseded_by: null
+related_code:
+  - docs/research/CLAUDE_PROMPT_v5.md
+related_prs:
+  - 369
+---
 # Hypertension Outcomes Program — Changelog v4 → v5
 
 **Author:** Sanjay M. Udoshi, MD

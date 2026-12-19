@@ -1,3 +1,21 @@
+---
+doc_type: lineage
+status: historical
+date: 2026-07-04
+owner: acumenus
+module: studies
+lineage_anchor: false
+supersedes: []
+superseded_by: null
+related_code:
+  - docs/lineage/plans/closed/2026-07-04-htn-v5-frontend-surfacing-plan.md
+  - frontend/src/features/studies/components/StudyV5ReportTab.tsx
+  - frontend/src/features/studies/components/v5/
+  - backend/app/Console/Commands/SeedHtnV5Fixture.php
+  - scripts/sql/htn-v5-fixture-tables.sql
+related_prs:
+  - 369
+---
 # HTN v5 — Frontend Result Surfacing
 
 **Date:** 2026-07-04
