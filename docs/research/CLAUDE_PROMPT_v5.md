@@ -1,3 +1,20 @@
+---
+doc_type: research
+status: active
+date: 2026-07-03
+owner: acumenus
+module: hypertension-v5
+lineage_anchor: true
+supersedes: []
+superseded_by: null
+related_code:
+  - docs/research/CHANGELOG_v4_to_v5.md
+  - backend/app/Console/Commands/StudyHtnV4.php
+related_prs:
+  - 369
+  - 374
+  - 375
+---
 # Claude-Code Prompt — Hypertension Outcomes Program v5 (Protocol #1 executable; Protocol #2 readiness)
 
 **Protocol:** "The failure of hypertension interventions in a large study population (V5)" — Protocol #1 of the consolidated Hypertension Outcomes Program, with the Protocol #2 prospective pilot carried as a readiness workstream.
