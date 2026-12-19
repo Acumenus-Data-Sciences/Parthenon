@@ -58,6 +58,19 @@ class RenderResponse(BaseModel):
     markdown: str
 
 
+def _parse_expression(raw: dict[str, Any]) -> Any:
+    """Validate raw cohort JSON into a circe CohortExpression."""
+    from circe.cohortdefinition import CohortExpression
+
+    data = dict(raw)
+    # Definitions saved through PHP's json_encode() carry an empty CensorWindow as []
+    # rather than {}; circe expects a Period object or nothing at all.
+    for key in ("CensorWindow", "censorWindow"):
+        if data.get(key) in ([], {}):
+            data.pop(key)
+    return CohortExpression.model_validate(data)
+
+
 @router.post("/compile", response_model=CompileResponse)
 async def compile_cohort(request: CompileRequest) -> CompileResponse:
     """Compile a cohort definition JSON into executable OHDSI SQL.
@@ -66,23 +79,23 @@ async def compile_cohort(request: CompileRequest) -> CompileResponse:
     with @placeholder markers for schema names.
     """
     try:
-        import json
-        from circe.cohortdefinition import CohortExpression
-        from circe.cohortdefinition.builders.cohort_expression_query_builder import (
+        from circe.cohortdefinition import (
             BuildExpressionQueryOptions,
             CohortExpressionQueryBuilder,
         )
 
-        expression = CohortExpression.model_validate(request.expression)
+        expression = _parse_expression(request.expression)
+        if expression.primary_criteria is None:
+            raise ValueError("Cohort definition has no PrimaryCriteria; nothing to compile")
 
-        options = BuildExpressionQueryOptions(
-            cdm_schema=request.cdm_schema,
-            vocabulary_schema=request.vocabulary_schema,
-            target_table=request.target_table,
-            result_schema=request.result_schema,
-            cohort_id=request.cohort_id,
-            generate_stats=request.generate_stats,
-        )
+        # Mirrors the Java options bean: no-arg constructor, then attribute assignment.
+        options = BuildExpressionQueryOptions()
+        options.cdm_schema = request.cdm_schema
+        options.vocabulary_schema = request.vocabulary_schema
+        options.target_table = request.target_table
+        options.result_schema = request.result_schema
+        options.cohort_id = request.cohort_id
+        options.generate_stats = request.generate_stats
 
         builder = CohortExpressionQueryBuilder()
         sql = builder.build_expression_query(expression, options)
@@ -105,16 +118,15 @@ async def validate_cohort(request: ValidateRequest) -> ValidateResponse:
     missing exit criteria, range errors, time window issues, and more.
     """
     try:
-        from circe.cohortdefinition import CohortExpression
         from circe.check.checker import Checker
 
-        expression = CohortExpression.model_validate(request.expression)
+        expression = _parse_expression(request.expression)
         checker = Checker()
         warnings_raw = checker.check(expression)
 
         warnings = [
             ValidationWarning(
-                message=str(w.message) if hasattr(w, "message") else str(w),
+                message=w.to_message() if hasattr(w, "to_message") else str(w),
                 severity=str(w.severity.value) if hasattr(w, "severity") else "info",
             )
             for w in warnings_raw
@@ -137,10 +149,9 @@ async def render_cohort(request: RenderRequest) -> RenderResponse:
     primary criteria, inclusion rules, and end strategy.
     """
     try:
-        from circe.cohortdefinition import CohortExpression
         from circe.cohortdefinition.printfriendly.markdown_render import MarkdownRender
 
-        expression = CohortExpression.model_validate(request.expression)
+        expression = _parse_expression(request.expression)
         renderer = MarkdownRender()
         markdown = renderer.render_cohort_expression(expression)
 
