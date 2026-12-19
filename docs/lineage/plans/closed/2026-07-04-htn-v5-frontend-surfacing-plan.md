@@ -1,3 +1,19 @@
+---
+doc_type: plan
+status: shipped
+date: 2026-07-04
+owner: acumenus
+module: studies
+lineage_anchor: false
+supersedes: []
+superseded_by: null
+related_code:
+  - docs/lineage/modules/studies/2026-07-04-htn-v5-frontend-surfacing.md
+  - frontend/src/features/studies/components/StudyV5ReportTab.tsx
+  - frontend/src/features/studies/components/v5/
+related_prs:
+  - 369
+---
 # HTN v5 — Frontend Result-Surfacing Plan (detailed todo)
 
 **Author:** Sanjay M. Udoshi, MD (plan drafted by Claude)
