@@ -577,7 +577,7 @@ services:
   # ── Wazuh — Security Monitoring / SIEM / XDR ────────────────────────────
   wazuh-manager:
     container_name: acropolis-wazuh-manager
-    image: wazuh/wazuh-manager:4.14.4
+    image: wazuh/wazuh-manager:4.14.11
     hostname: wazuh.manager
     restart: unless-stopped
     ulimits:
@@ -640,7 +640,7 @@ services:
 
   wazuh-indexer:
     container_name: acropolis-wazuh-indexer
-    image: wazuh/wazuh-indexer:4.14.4
+    image: wazuh/wazuh-indexer:4.14.11
     hostname: wazuh.indexer
     restart: unless-stopped
     environment:
@@ -677,7 +677,7 @@ services:
 
   wazuh-dashboard:
     container_name: acropolis-wazuh-dashboard
-    image: wazuh/wazuh-dashboard:4.14.4
+    image: wazuh/wazuh-dashboard:4.14.11
     hostname: wazuh.dashboard
     restart: unless-stopped
     environment:
