@@ -1,61 +1,113 @@
+<div align="center">
+
+<img src="frontend/public/parthenon_icon.png" alt="Parthenon" width="96" />
+
 # Parthenon
 
-**The unified outcomes research platform for OMOP CDM.**
+### The Unified Outcomes Research Platform for OMOP CDM v5.4
 
-![Parthenon](https://github.com/user-attachments/assets/ff7dd041-d489-4340-ae4e-4e3c56b56ded)
+**One login. One stack. From clinical question to calibrated manuscript.**
+
+Parthenon replaces more than a dozen fragmented OHDSI applications — Atlas, WebAPI, Achilles, DataQualityDashboard, WhiteRabbit, Usagi, Circe, CohortMethod, PatientLevelPrediction, Strategus, and SqlRender — with a single, governed Laravel 11 + React 19 platform built for real-world evidence at scale.
 
 [![CI](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/workflows/ci.yml/badge.svg)](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/badge/Release-v1.0.9-C9A227)](docs/blog/2026-06-26-v1-0-9-release-notes.md)
 [![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4?logo=php&logoColor=white)](https://php.net)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
-[![OMOP CDM v5.4](https://img.shields.io/badge/OMOP_CDM-v5.4-0078D4)](https://ohdsi.github.io/CommonDataModel/)
-[![License](https://img.shields.io/badge/License-AGPLv3-blue.svg)](LICENSE)
+[![OMOP CDM v5.4](https://img.shields.io/badge/OMOP_CDM-v5.4-2DD4BF)](https://ohdsi.github.io/CommonDataModel/)
+[![License](https://img.shields.io/badge/License-AGPLv3-9B1B30.svg)](LICENSE)
 
-**Live demo:** [parthenon.acumenus.net](https://parthenon.acumenus.net)
-**User manual:** [parthenon.acumenus.net/docs](https://parthenon.acumenus.net/docs)
-**API reference:** [parthenon.acumenus.net/docs/api](https://parthenon.acumenus.net/docs/api)
+[**Live Demo**](https://parthenon.acumenus.net) · [**User Manual**](https://parthenon.acumenus.net/docs) · [**API Reference**](https://parthenon.acumenus.net/docs/api) · [**Interactive Showcase**](website/index.html)
+
+</div>
+
+---
+
+![Parthenon Unified Outcomes Research Dashboard](docs/screenshots/01-dashboard.webp)
+
+> **Parthenon Dashboard** — Live CDM characterization across 1M persons and 143.4M clinical events, with instant source switching, demographic age pyramids, domain completeness, active cohorts, and **Abby AI** always one click away.
 
 ---
 
 ## The Problem
 
-Running a real-world evidence study with OHDSI tools today means juggling 10+ separate applications — Atlas, WebAPI, Achilles, DataQualityDashboard, WhiteRabbit, Usagi, CohortMethod, PatientLevelPrediction, and more — each with its own install, its own credentials, its own UI, and its own language (Java, R, Knockout.js, .NET). A researcher who just wants to answer a clinical question spends most of their time wrestling with tooling.
+Running a real-world evidence study with classic OHDSI tooling means juggling 10+ separate applications — Atlas, WebAPI, Achilles, DataQualityDashboard, WhiteRabbit, Usagi, CohortMethod, PatientLevelPrediction, Strategus, and more — each with its own runtime (Java, R, Knockout.js, .NET), its own credentials, its own UI dialect, and its own failure modes. A researcher asking a single clinical question spends more time wrestling infrastructure than advancing science.
 
-**Parthenon is one application that does everything.** One login. One Docker Compose stack. One cohort builder that leads naturally into characterization, incidence rates, treatment pathways, and effect estimation — without switching tools.
+**Parthenon collapses the entire lifecycle into one cohesive application.** One login. One Docker Compose topology. One Circe-compatible cohort builder that flows directly into Achilles characterization, DQD validation, incidence rates, treatment pathways, R/HADES causal estimation, patient-level prediction, empirical calibration, and a gate-verified manuscript — without ever changing tools.
+
+---
+
+## Product Tour
+
+| Circe-Compatible Cohort Builder + Abby AI | Semantic Concept Sets + Phoebe Recommendations |
+|---|---|
+| ![Cohort Builder](docs/screenshots/02-cohort-builder.webp) | ![Concept Set Editor](docs/screenshots/03-concept-set.webp) |
+| Drag-and-drop primary, inclusion, and censoring criteria with live SQL preview, diagnostics, overlap, patient lists, and one-click **Abby AI** assistance. | Search 7M+ OMOP concepts via keyword or vector semantic search, toggle descendants/exclusions, and pull **Phoebe** concept recommendations inline. |
+
+| Built-In Data Explorer (Achilles · DQD · Ares) |
+|---|
+| ![Data Explorer](docs/screenshots/04-data-explorer.webp) |
+| Full Achilles characterization (~200 analyses), DataQualityDashboard (~3,500 checks), temporal trends, birth-year density histograms, and multi-source Ares comparisons — **zero R setup required**. |
 
 ---
 
 ## What Researchers Can Do
 
-### Build Cohorts
-Define patient populations using the same Circe-compatible expression format as Atlas — with a modern drag-and-drop editor, real-time SQL preview, and person-count feedback against any registered CDM source. Import existing Atlas cohort definitions without modification. Share cohorts with colleagues via a read-only link — no account required to view.
+### 1. Build & Share Circe-Compatible Cohorts
+Define complex clinical phenotypes using the exact Circe expression format used by OHDSI Atlas — with a modern drag-and-drop editor, real-time SQL preview, cohort overlap analysis, missing-cohort diagnostics (index-event breakdown, attrition, orphan concepts), and person-count feedback against any registered CDM source. Import existing Atlas JSON definitions without modification and share cohorts via read-only links.
 
-### Explore OMOP Vocabulary
-Search 7+ million OMOP concepts by name, code, or synonym. Browse the concept hierarchy, navigate ancestor/descendant trees, and see what source codes map to a standard concept — all in a split-pane browser. Build concept sets with descendant expansion, inclusion/exclusion logic, and batch import from Atlas exports.
+### 2. Explore 7M+ OMOP Vocabulary Concepts
+Search SNOMED, RxNorm, LOINC, ICD-10, and CPT-4 by name, code, synonym, or vector semantic similarity via **Hecate** and **Solr**. Navigate ancestor/descendant hierarchies, inspect source-to-standard mappings, pull **Phoebe** recommendations, and export Atlas-compatible concept sets.
 
-### Characterize Data Quality
-Know your data before you analyze it. Parthenon ships a full Achilles characterization engine (~200 analyses) and the DataQualityDashboard (~3,500 checks) as built-in modules — no R required. The Data Explorer shows record counts, demographic distributions, temporal trends, and Achilles HEEL violations across every domain.
+### 3. Characterize Data Quality Without R
+Know your data before you analyze it. Parthenon ships a native **Achilles** engine (~200 analyses) and **DataQualityDashboard** (~3,500 checks) directly inside Data Explorer — tracking record counts, demographic pyramids, temporal density, Achilles HEEL violations, and multi-source **Ares** benchmarks across every OMOP domain.
 
-### Run Analyses
-Five analysis types are fully integrated:
-- **Characterizations** — extract covariate profiles for target and comparator cohorts
-- **Incidence Rates** — time-at-risk incidence with gender, age, and calendar-year stratification
-- **Treatment Pathways** — sequence treatment events to reveal real-world therapy patterns
-- **Population-Level Estimation** — comparative effectiveness via CohortMethod (R sidecar)
-- **Patient-Level Prediction** — machine-learning risk models via PatientLevelPrediction (R sidecar)
+### 4. Execute End-to-End OHDSI & HADES Analyses
+Run six integrated study designs and package any combination into a unified Study with single-button execution:
+- **Characterizations** — baseline covariate profiles across target and comparator cohorts
+- **Incidence Rates** — time-at-risk incidence with age, gender, and calendar-year stratification
+- **Treatment Pathways** — real-world therapy sequence Sankey visualizations
+- **Population-Level Estimation** — comparative effectiveness via managed **CohortMethod** (`darkstar` R sidecar) with negative-control empirical calibration
+- **Patient-Level Prediction** — machine-learning risk models via **PatientLevelPrediction** (`darkstar` R sidecar)
+- **Self-Controlled Case Series (SCCS) & Evidence Synthesis** — meta-analysis and multi-site forest plots
 
-Package any combination into a Study with a single execution button and unified progress tracking.
+### 5. Deterministic Protocol-to-Publication Pipeline (ADR-0020)
+Shipped in **v1.0.9**, studies move through a deterministic finite-state machine from protocol to manuscript:
+- **Content-addressable provenance spine** tying every draft figure and table to exact input hashes and code versions
+- **Empirical calibration & multiplicity correction** wired directly into CohortMethod so uncalibrated estimates never leak into manuscripts
+- **Scientific gate ledger & estimate blinding** (`studies.gating_enabled`) preventing premature unblinding
+- **Gate-aware Manuscript Composer** generating STROBE/RECORD manuscripts with provenance appendices exportable to **DOCX**, **XLSX**, **PNG**, and **SVG**
 
-### Track Care Quality
-Define care bundles (e.g., Diabetes, Heart Failure, AFib) with constituent gap measures — HbA1c testing, retinal exams, statin adherence, ACE inhibitor prescribing. Evaluate against any population and see per-patient gap status, bundle compliance scores, and population-level dashboards across 45 pre-built bundles and 438 care gap measures.
+### 6. Beyond Classic OHDSI: Genomics, Imaging, Radiogenomics, GIS & HEOR
+- **Genomics & Imaging**: Annotate VCF variants, inspect DICOM studies inside an embedded **Orthanc + OHIF / Cornerstone3D** viewer, and bridge radiogenomic features into cohort criteria
+- **Care Quality & HEOR**: Evaluate **45 pre-built care bundles** and **438 care gap measures** alongside health-economics analytics
+- **Geospatial (GIS)**: Upload regional datasets and map clinical prevalence and social determinants
+- **Patient Timelines**: Drill into individual patient histories across conditions, drugs, procedures, labs, and observations
 
-### Ingest New Data
-Upload CSV files or FHIR bundles and let the AI-powered ingestion pipeline handle the rest: source profiling, schema mapping suggestions, concept mapping with confidence scores, and a human review queue to approve, reject, or remap uncertain assignments before writing to the CDM.
+### 7. AI-Powered Ingestion & Live Epic FHIR Interoperability
+- **CSV & Source Profiling**: Upload source exports and let **BlackRabbit** + AI ingestion profile schemas, suggest OMOP mappings with confidence scores, and stage uncertain rows in a human review queue
+- **FHIR-to-CDM & Bulk `$export`**: Medgnosis-parity FHIR mappers (including `CarePlan`, `Goal`, `CareTeam`, `DocumentReference`, `Coverage`, `ServiceRequest`), soft-delete crosswalks, public **JWKS** for **Epic SMART Backend Services** (validated against the live Epic sandbox), and rate-limited OMOP-to-FHIR Bulk `$export`
 
-### Explore Patient Timelines
-Navigate individual patient records — conditions, drugs, procedures, measurements, observations — on an interactive timeline. Browse cohort members and drill into any event. Concept links take you directly to the vocabulary browser.
+### 8. Omnipresent Abby AI Copilot
+Grounded across **38 page contexts**, **Abby** (powered by local **MedGemma / Ollama** by default, or any of **8 supported AI providers** including Anthropic, OpenAI, Azure, Gemini, Mistral, Cohere, and Bedrock) translates plain-English clinical criteria into Circe JSON cohorts, explains complex phenotypes, runs read-only data interrogations, and orchestrates studies end-to-end — with HIGHSEC API key masking and cloud-safety gates.
 
-### Ask Abby
-Describe a cohort in plain English — *"patients with type 2 diabetes newly started on metformin after age 40 with no prior insulin use"* — and Abby, the built-in AI assistant powered by MedGemma, generates the structured OMOP cohort expression. Refine it through chat. Explain any existing cohort in plain language.
+---
+
+## What Parthenon Replaces
+
+| Legacy OHDSI Tool | Parthenon Replacement |
+|---|---|
+| **Atlas** (Knockout.js UI) | Modern React 19 SPA with full Atlas cohort & concept set import/export parity |
+| **WebAPI** (Java / Spring) | Typed Laravel 11 / PHP 8.4 REST API with Sanctum auth, Spatie RBAC & OpenAPI SDK |
+| **Achilles** (R) | Native built-in characterization engine (~200 analyses), zero R dependency |
+| **DataQualityDashboard** (R) | Built-in DQD engine (~3,500 checks) with interactive violation explorer |
+| **Usagi** (Java desktop) | AI-powered concept mapper with confidence scoring and human review queue |
+| **WhiteRabbit** (Java) | **BlackRabbit** + AI source profiler with schema & concept mapping suggestions |
+| **Circe** (Java) | Built-in Circe JSON-to-SQL compiler with real-time preview |
+| **CohortMethod / PLP / SCCS** (R) | Managed **Darkstar** R/HADES sidecar with empirical calibration & structured diagnostics |
+| **Strategus** (R) | Built-in protocol-to-publication study orchestrator & scientific gate ledger |
+| **SqlRender** (R / Java) | Native PHP SQL dialect layer — zero R or JVM dependency |
+| **ETL-CDMBuilder** (.NET) | AI-assisted CSV & FHIR-to-CDM ingestion pipeline with review workflows |
 
 ---
 
@@ -64,18 +116,15 @@ Describe a cohort in plain English — *"patients with type 2 diabetes newly sta
 | Capability | Details |
 |---|---|
 | **Atlas parity** | Full import/export compatibility with Atlas cohort definitions and concept sets |
-| **In-app help** | Contextual `?` slide-overs on every page, linked to the full user manual |
-| **What's New** | Auto-shows a changelog modal after each upgrade |
-| **Guided onboarding** | 6-step setup wizard for super-admins; interactive tour for new users |
-| **API reference** | Auto-generated OpenAPI spec (Scramble) with Stoplight Elements UI — 173 endpoints, 23 groups |
-| **OpenAPI TypeScript types** | Auto-generated from the spec on every deploy |
-| **Role-based access** | `super-admin`, `admin`, `researcher`, `viewer` with per-source restrictions |
-| **Configurable auth** | LDAP / OAuth2 / OIDC / SAML provider configuration |
-| **8 AI providers** | Ollama (default), OpenAI, Azure, Anthropic, Gemini, Mistral, Cohere, Bedrock |
-| **System health** | Real-time 30-second monitoring dashboard for all services |
-| **One-command deploy** | `./deploy.sh` handles migrations, cache warm, frontend build, and opcache flush |
-| **Safe ref promotion** | `./deploy-ref.sh <ref>` promotes a tested commit or tag on the server, then runs `deploy.sh` |
-| **Full CI suite** | PHPStan L8, Pint, Pest (195 tests), TSC strict, ESLint, Vitest, mypy, pytest |
+| **Protocol-to-Publication** | Provenance hashes, empirical calibration, estimate blinding, DOCX/XLSX/SVG export |
+| **FHIR & SMART** | Epic SMART Backend Services JWKS, FHIR-to-CDM ingestion, OMOP-to-FHIR Bulk `$export` |
+| **Omnipresent Abby AI** | 38 grounded page contexts, 8 AI providers, local MedGemma/Ollama default for CE |
+| **API & TypeScript SDK** | Auto-generated OpenAPI spec (Scramble + Stoplight Elements) — 173+ documented endpoints |
+| **Enterprise Security** | HIGHSEC controls, scoped CORS, RBAC on every PHI route, LDAP/OAuth2/OIDC/SAML |
+| **Sidecar Readiness Gate** | `php artisan sidecars:readiness --json` probes all 9 sidecars before promotion |
+| **Acropolis Infrastructure** | Optional Traefik auto-TLS, Portainer, pgAdmin, Authentik SSO, Wazuh 4.14, Superset, DataHub, n8n |
+| **Guided Experience** | 6-step super-admin setup wizard, interactive tours, contextual `?` help on every screen |
+| **Full CI Quality Suite** | PHPStan Level 8, Pint, Pest, strict TypeScript, ESLint, Vitest, mypy, pytest |
 
 ---
 
@@ -84,30 +133,25 @@ Describe a cohort in plain English — *"patients with type 2 diabetes newly sta
 ### Prerequisites
 - Docker and Docker Compose v2
 - Git
-- Python 3.9+ (for the installer)
+- Python 3.9+ (for the guided installer)
 
 ### Recommended: Source Bootstrap
-
-GitHub release downloads are source-only. Use the bootstrap script to install
-the latest tagged source release and launch the browser installer:
 
 ```bash
 curl -fsSL https://parthenon.acumenus.net/install.sh | sh
 ```
 
-Pin a known release when you need a repeatable install:
+Pin a specific release for repeatable deployments:
 
 ```bash
 curl -fsSL https://parthenon.acumenus.net/install.sh | sh -s -- --version v1.0.9
 ```
 
-On Windows, run the same command from a WSL 2 Linux shell with Docker Desktop
-WSL integration enabled. Native zips, `.deb`, `.snap`, and package-manager
-installers are paused until signed packages pass install smoke tests.
+> On Windows, run from a WSL 2 shell with Docker Desktop WSL integration enabled.
 
-### Install with Infrastructure from a Checkout
+### Full Production Stack (Parthenon + Acropolis Infrastructure)
 
-The full production deployment includes Parthenon plus the Acropolis infrastructure layer: automatic TLS via Traefik, container management via Portainer, database administration via pgAdmin. The Enterprise tier adds n8n workflow automation, Apache Superset BI dashboards, DataHub data catalog, Authentik SSO, and Wazuh security monitoring.
+Includes Traefik automatic TLS, Portainer, pgAdmin, plus Enterprise options (n8n, Apache Superset, DataHub, Authentik SSO, Wazuh 4.14 security monitoring):
 
 ```bash
 git clone https://github.com/Acumenus-Data-Sciences/Parthenon.git
@@ -115,11 +159,7 @@ cd Parthenon
 python3 install.py --with-infrastructure
 ```
 
-This runs both the Parthenon application installer and the Acropolis infrastructure installer in sequence: configuring environment files, starting all containers, running migrations, building the frontend, and wiring Traefik reverse proxy routes with auto-TLS for every service.
-
 ### Quick Start: Application Only
-
-For local development or environments where you manage your own reverse proxy:
 
 ```bash
 git clone https://github.com/Acumenus-Data-Sciences/Parthenon.git
@@ -127,136 +167,87 @@ cd Parthenon
 python3 install.py
 ```
 
-The Rich TUI installer walks through prerequisites, environment setup, container orchestration, and initial seeding in 9 phases.
-
-### Promote A Tested Ref
-
-For server-side promotion after CI passes, deploy an exact commit, tag, or branch ref with:
-
-```bash
-./deploy-ref.sh main
-./deploy-ref.sh v1.0.4
-./deploy-ref.sh a1b2c3d -- --frontend
-```
-
-This wrapper fetches from git, refuses a dirty checkout by default, switches to the target commit in detached HEAD mode, and then runs `./deploy.sh` with any extra deploy flags you pass after `--`.
-
-The guided installer and browser launcher now also require:
-
-- a `Beginner` or `Experienced` OHDSI/OMOP user selection
-- a `UMLS Key` captured up front for vocabulary-import workflows
-- an `Enterprise Key` if `Enterprise Edition` is selected
+The Rich TUI installer guides you through prerequisites, experience tier (`Beginner` / `Experienced`), `UMLS_API_KEY` capture for vocabulary workflows, optional Enterprise Key, container startup, migrations, frontend build, and initial seeding in 9 automated phases.
 
 ### Manual Install
-
-If you prefer manual setup over the interactive installer:
 
 ```bash
 git clone https://github.com/Acumenus-Data-Sciences/Parthenon.git
 cd Parthenon
 
-# Configure environment
 cp .env.example .env
 cp backend/.env.example backend/.env
-# Edit .env — set a unique PARTHENON_INTERNAL_TOKEN (required) and DB_PASSWORD.
-# Edit backend/.env — match DB_PASSWORD to .env, set Sanctum domains.
-# (APP_KEY is generated by the key:generate step below.)
+# Configure PARTHENON_INTERNAL_TOKEN and matching DB_PASSWORD in .env and backend/.env
 
-# Create the shared external networks (idempotent; the installer does this for you)
 docker network create acumenus 2>/dev/null || true
 docker network create acropolis-backend 2>/dev/null || true
-
-# Create the bind-mounted host directory for the wiki corpus volume
 mkdir -p data/wiki
 
-# Start services
 docker compose up -d
-
-# Initialize
 docker compose exec php php artisan key:generate
 docker compose exec php php artisan migrate
-docker compose exec php php artisan admin:seed  # interactive: creates super-admin
-
-# Build the frontend (the `node` service is in the `dev` profile, so use `run`)
+docker compose exec php php artisan admin:seed
 docker compose --profile dev run --rm node sh -c "cd /app && npm ci --legacy-peer-deps && npx vite build"
 ```
 
-Open **http://localhost:8082** — you'll be greeted by the setup wizard.
+Open **http://localhost:8082** to launch the setup wizard.
 
-> The interactive `python3 install.py` installer performs every step above
-> (token generation, networks, host dirs, env, build, seed) automatically and is
-> the recommended path. The manual steps are documented for transparency and
-> for environments that manage their own orchestration.
+### Safe Server-Side Ref Promotion
 
-### First Steps After Install
+```bash
+./deploy-ref.sh main
+./deploy-ref.sh v1.0.9
+./deploy-ref.sh a1b2c3d -- --frontend
+```
 
-1. **Register a CDM source** — Settings → Data Sources → connect your PostgreSQL/OMOP database
-2. **Browse the vocabulary** — verify concepts resolve against your vocabulary schema
-3. **Confirm vocabulary-import prerequisites** — ensure the configured `UMLS_API_KEY` remains available before running CPT-4 or other vocabulary refresh workflows
-4. **Run Achilles** — Data Explorer → select source → Run Achilles (takes 15–60 min depending on size)
-5. **Create a cohort** — Cohort Definitions → New → build criteria or import an Atlas JSON
-6. **Generate the cohort** — hit Generate, monitor progress, see person counts
+---
+
+## First Steps After Install
+
+1. **Register a CDM source** — *Administration → Data Sources* → connect PostgreSQL/OMOP CDM v5.4
+2. **Verify sidecars** — run `docker compose exec php php artisan sidecars:readiness`
+3. **Explore Vocabulary** — confirm concept resolution and `UMLS_API_KEY` readiness for vocabulary refreshes
+4. **Run Achilles & DQD** — *Data → Data Explorer* → select source → run characterization
+5. **Create or import a Cohort** — *Research → Cohort Definitions* → build visually, import Atlas JSON, or ask Abby AI
+6. **Launch a Study** — bundle characterization, incidence, pathways, and HADES estimation into a gated Protocol-to-Publication study
+
+---
+
+## Interactive Mini-Website
+
+Parthenon ships with a standalone Scroll Experience showcase site in [`website/`](website/index.html) featuring parallax storytelling, a pinned product walkthrough, a legacy-to-unified consolidation showcase, and architectural deep dives. Preview it locally with:
+
+```bash
+python3 -m http.server 8095 --directory website
+# Open http://localhost:8095
+```
 
 ---
 
 ## Documentation
 
-| Resource | URL |
+| Resource | Location |
 |---|---|
-| User Manual (26 chapters + 7 appendices) | [/docs](https://parthenon.acumenus.net/docs) |
-| API Reference (173 endpoints) | [/docs/api](https://parthenon.acumenus.net/docs/api) |
-| Atlas → Parthenon Migration Guide | [/docs/migration](https://parthenon.acumenus.net/docs/migration) |
-| Technical Architecture | [SPECS.md](docs/lineage/design/strategy/SPECS.md) |
-| Roadmap | [ROADMAP.md](ROADMAP.md) |
-| SDLC & Development Process | [SDLC-plan.md](docs/lineage/design/strategy/SDLC-plan.md) |
-| Phase devlogs | [docs/lineage/timeline/phases/](docs/lineage/timeline/phases/) |
-
----
-
-## What Parthenon Replaces
-
-Parthenon consolidates more than a dozen OHDSI tools into a single deployable application.
-
-| Instead of... | Parthenon provides... |
-|---|---|
-| **Atlas** (Knockout.js UI) | Modern React 19 SPA with full Atlas cohort/concept set compatibility |
-| **WebAPI** (Java/Spring) | Laravel 11 REST API — same semantics, faster, easier to extend |
-| **Achilles** (R) | Built-in characterization engine (~200 analyses), no R installation required |
-| **DataQualityDashboard** (R) | Built-in DQD engine (~3,500 checks) with interactive results browser |
-| **Usagi** (Java desktop) | AI-powered concept mapper with confidence scores and human review queue |
-| **WhiteRabbit** (Java) | AI-powered source profiler — upload CSV, get schema + concept mapping suggestions |
-| **Circe** (Java) | Built-in cohort expression compiler — Circe JSON in, CDM SQL out |
-| **CohortMethod** (R) | R sidecar integration — submit from UI, results stream back |
-| **PatientLevelPrediction** (R/Python) | R/Python sidecar integration — same workflow as CohortMethod |
-| **Strategus** (R) | Built-in study orchestrator — bundle analyses, execute as a unit |
-| **SqlRender** (R/Java) | PHP dialect layer — same template system, no R dependency |
-| **ETL-CDMBuilder** (.NET) | AI-powered ETL pipeline with field-level mapping and review |
-
----
-
-## Who It's For
-
-**Clinical Researchers & Epidemiologists** who run population-level studies against OMOP CDM and want one tool instead of ten.
-
-**Data Engineers & Informaticists** maintaining OMOP databases who need to characterize data quality, track vocabulary mapping quality, and onboard new data sources efficiently.
-
-**Healthcare Organizations** measuring care quality, tracking bundle compliance, and building evidence for value-based care programs.
-
-**OHDSI Network Participants** who need Atlas parity — Parthenon reads and writes every Atlas artefact format and exposes a WebAPI-compatible layer for legacy R package integration.
+| **User Manual** (26 chapters + 7 appendices) | [parthenon.acumenus.net/docs](https://parthenon.acumenus.net/docs) |
+| **API Reference** (173+ OpenAPI endpoints) | [parthenon.acumenus.net/docs/api](https://parthenon.acumenus.net/docs/api) |
+| **v1.0.9 Release Notes** | [docs/blog/2026-06-26-v1-0-9-release-notes.md](docs/blog/2026-06-26-v1-0-9-release-notes.md) |
+| **Atlas → Parthenon Migration Guide** | [parthenon.acumenus.net/docs/migration](https://parthenon.acumenus.net/docs/migration) |
+| **Technical Architecture** | [docs/lineage/design/strategy/SPECS.md](docs/lineage/design/strategy/SPECS.md) |
+| **CE / EE Extension Points** | [docs/lineage/design/architecture/extension-points.md](docs/lineage/design/architecture/extension-points.md) |
+| **Roadmap (v1.0.9 → v2.5)** | [ROADMAP.md](ROADMAP.md) |
+| **SDLC & Development Process** | [docs/lineage/design/strategy/SDLC-plan.md](docs/lineage/design/strategy/SDLC-plan.md) |
 
 ---
 
 ## Contributing
 
-1. Fork and clone the repo
+1. Fork and clone the repository
 2. Branch off `main`: `git checkout -b feature/your-feature`
 3. Follow the SDLC process in [docs/lineage/design/strategy/SDLC-plan.md](docs/lineage/design/strategy/SDLC-plan.md)
-4. Run the Phase 8 quality gates: PHPStan, Pest, TSC, ESLint, Vitest
-5. Open a PR against `main` — CI must be fully green
+4. Pass all quality gates: PHPStan Level 8, Pint, Pest, TypeScript strict, ESLint, Vitest
+5. Open a pull request against `main` with a green CI run
 
-See [docs/lineage/operations/SDLC-documentation.md](docs/lineage/operations/SDLC-documentation.md) for the complete Phase 8/9 checklist.
-
-The original OHDSI Atlas codebase is archived at the `archive/legacy` branch.
+The original OHDSI Atlas codebase is preserved at the `archive/legacy` branch.
 
 ---
 
@@ -307,10 +298,6 @@ The original OHDSI Atlas codebase is archived at the `archive/legacy` branch.
 
 Parthenon Community Edition is licensed under **GNU AGPL-3.0-only** — see [LICENSE](LICENSE) and [LICENSING.md](LICENSING.md) for details.
 
-A commercial **Enterprise Edition** is available with additional features (SSO with SAML/SCIM, multi-tenancy, FIPS crypto, signed audit retention, Kubernetes operator, premium support). EE is distributed from a separate private repository — [`Acumenus-Data-Sciences/Parthenon-EE`](https://github.com/Acumenus-Data-Sciences/Parthenon-EE) (source available to licensed Enterprise customers only). Contact `licensing@acumenus.net` for access or commercial inquiries.
+A commercial **Enterprise Edition** is available with SSO (SAML/SCIM), multi-tenancy, FIPS crypto, signed audit retention, Kubernetes operator, and premium support via [`Acumenus-Data-Sciences/Parthenon-EE`](https://github.com/Acumenus-Data-Sciences/Parthenon-EE). Contact `licensing@acumenus.net` for commercial inquiries.
 
-The CE/EE seams that EE plugs into are documented at [`docs/lineage/design/architecture/extension-points.md`](docs/lineage/design/architecture/extension-points.md). The eight extension points (auth driver, tenant resolver, crypto provider, audit sink, observability shipper, feature flags + EnterpriseGate, installer phase registry, compose composition contract) all shipped in v1.0.7 — see the [v1.0.7 release notes](docs/blog/2026-05-10-v1-0-7-release-notes.md) for the full architectural story.
-
-Built on the [OMOP Common Data Model](https://ohdsi.github.io/CommonDataModel/). OMOP CDM and the OHDSI vocabulary are governed by their respective licenses — see [ohdsi.org](https://ohdsi.org).
-
-"Parthenon", "Acumenus", and "Wellstack.ai" are trademarks of Acumenus Data Sciences, Inc. — see [TRADEMARKS.md](TRADEMARKS.md).
+Built on the [OMOP Common Data Model](https://ohdsi.github.io/CommonDataModel/). "Parthenon", "Acumenus", and "Wellstack.ai" are trademarks of Acumenus Data Sciences, Inc. — see [TRADEMARKS.md](TRADEMARKS.md).
