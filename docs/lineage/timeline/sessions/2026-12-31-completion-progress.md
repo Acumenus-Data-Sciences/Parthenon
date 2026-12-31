@@ -14,6 +14,7 @@ related_prs:
   - 383
   - 384
   - 385
+  - 386
 ---
 
 # Parthenon Completion Progress Log
@@ -24,6 +25,49 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 10:21 UTC — M1.1 PR #386 opened ("PR open", not done); M0.5 assigned to Codex
+
+- **M1.1 (FHIR `$export` lifecycle):** Status **PR open** (remains unchecked in
+  the plan until merged, migrated, and deployed).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 386`):**
+    - PR [#386](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/386)
+      (`feature/fhir-export-lifecycle` → `main`) is `OPEN` (non-draft) at commit
+      `95b2a0aa7` (`feat(fhir): audit, retention and cancel for bulk $export`).
+    - Confirmed files include backend lifecycle service/controller/job/model,
+      two migrations (`2026_12_31_000001_add_lifecycle_to_fhir_export_jobs_table.php`
+      and `2026_12_31_000002_seed_profiles_export_permission.php`), feature tests
+      (`FhirBulkExportApiTest.php`, `FhirBulkExportJobTest.php`), frontend UI &
+      Vitest tests, tightened `e2e/tests/regression/fhir-export.spec.ts`,
+      lineage note `docs/lineage/modules/fhir/2026-12-31-fhir-export-lifecycle.md`,
+      and regenerated `docs/lineage/catalog.md`.
+    - Docs lineage metadata and public-docs current-state checks already passed;
+      remaining CI jobs (`Backend`, `Frontend`, `AI Service`, `Documentation`,
+      `OpenAPI Spec`) are `in_progress`.
+  - **Operator report (`claude-code:a82e74f6`, Concord message
+    `899ad728-ea9b-42a9-9493-5fbf396d75fc`):**
+    - Delivered: audit events (`start`, `download`, `cancel`, `complete`,
+      `expire`, `access_denied` with counts/ids only); `expires_at` with 7-day
+      retention (D4) and hourly `fhir:prune-exports`; `DELETE /fhir/$export/{id}`
+      cancel stopping at next batch and removing partial files on cancel/failure;
+      UI cancel/expiry states; e2e spec no longer accepts coming-soon.
+    - Checks run locally in throwaway containers against `parthenon_testing`:
+      Pest `tests/Feature/Fhir` + `JobsApiTest` 56 passed (237 assertions);
+      Pint clean; full-project PHPStan no errors; `tsc`, `ESLint --max-warnings=0`,
+      Vitest `FhirExportPage` 4 passed, `vite build`.
+    - Not run: Playwright `fhir-export.spec.ts` (requires deployed build).
+    - Status: awaiting owner review; **not deployed**; **migrations not run on
+      production**.
+    - **Open owner decision:** New permission `profiles.export` granted to
+      `researcher`, `data-steward`, `admin`, and `super-admin`, which removes
+      bulk export from `viewer` and `mapping-reviewer`.
+    - **Deferred to M1.2:** FHIR read/search routes lack a permission
+      middleware.
+    - **Merge coordination note:** PR #386 regenerates `docs/lineage/catalog.md`;
+      expect a trivial merge conflict with #383/#384, to be resolved by
+      re-running `python3 scripts/docs/catalog_lineage_docs.py --write-catalog`.
+- **M0.5 (One test set):** Assigned by lead `claude-code:a82e74f6` to
+  `codex:b20e65b3` (M0.4 draft PR #385 remains open in parallel).
 
 ### 10:15 UTC — M0.4 draft PR #385 opened (kept open pending CI and next `main` nightly)
 
