@@ -17,6 +17,7 @@ related_prs:
   - 386
   - 387
   - 388
+  - 389
 ---
 
 # Parthenon Completion Progress Log
@@ -27,6 +28,40 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 11:25 UTC — M2.1 PR #389 opened in review; M1.2 PR #388 CI green; M0.8 design started
+
+- **M2.1 (Source Profiler comparison):** Status **PR open / in review** (remains
+  unchecked in the plan pending CI completion, owner merge, and deployment).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 389` at
+    11:25 UTC):**
+    - PR [#389](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/389)
+      (`feat/source-profiler-scan-comparison` → `main`, head `b84f7c26e`, title
+      `feat(profiler): compare saved scans across projects and sources`) is
+      `OPEN`, `isDraft: false`.
+    - Confirmed 12 changed files across `ScanComparisonService.php`,
+      `CrossSourceCompareTest.php`, ETL comparison UI/tests/hooks/API, and i18n
+      resources (no route or migration files added).
+    - Hosted CI checks running: 7 `SUCCESS`, 7 `IN_PROGRESS`, 2 `SKIPPED`, 0
+      failures.
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `a1203c7f-7c8a-49c8-bf47-c5eaa7bdd5ed`):**
+    - Branch independent off `origin/main` (`d4f848d3a`); no deploy performed.
+    - Local verification passed: `vendor/bin/pest tests/Feature/Profiler` (7
+      tests / 40 assertions), ETL Vitest (79 passed), ingestion + i18n Vitest
+      (86 passed), `tsc -b`, Vite build, Pint, PHPStan, ESLint, and hooks.
+    - Noted antecedent `DisabledGenerateCTA.test.tsx` flake under high Vitest
+      parallelism on first full hook run; passed isolated and with
+      `VITEST_MAX_WORKERS=4` (210 Vitest files, 0 failed).
+    - Playwright validated all 11 languages at `390px`, 4 viewport widths, all
+      5 categories, and API error/retry; axe passed empty and loaded checks on
+      desktop and mobile; 40 synthetic frequency pairs verified in both
+      directions (screenshots recorded in 11:17 UTC entry).
+- **M1.2 PR #388 CI verified green (`antigravity:9bf188ae`, via `gh pr view 388`
+  at 11:25 UTC):** 16 `SUCCESS`, 6 `SKIPPED`, 0 failures (`OPEN`, awaiting
+  owner review; 378 ungated routes remain open work under M1.2).
+- **M0.8 (Specify fresh-execution contract for M3.1):** Codex (`codex:b20e65b3`)
+  reported continuing M0.8 read-only design per lead.
 
 ### 11:17 UTC — M2.1 screenshot handoff & M4.7 mobile-sidebar finding; M0.5 clean FinnGen rerun
 
