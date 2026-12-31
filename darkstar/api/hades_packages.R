@@ -193,7 +193,7 @@
   ResultModelManager = "0.6.2",
   EmpiricalCalibration = "3.1.4",
   ParallelLogger = "3.5.1",
-  CohortMethod = "6.0.2",
+  CohortMethod = "6.0.3",
   PatientLevelPrediction = "6.6.0",
   DeepPatientLevelPrediction = "2.3.0",
   EnsemblePatientLevelPrediction = "1.0.3",

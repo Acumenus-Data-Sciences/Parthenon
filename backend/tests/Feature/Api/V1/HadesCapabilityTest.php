@@ -92,7 +92,7 @@ it('proxies the HADES package capability inventory from Darkstar', function () {
         ->assertJsonPath('data.packages.0.package', 'CohortMethod')
         ->assertJsonPath('data.packages.0.install_source', 'Pinned OHDSI GitHub release tags')
         ->assertJsonPath('data.packages.0.required_for_parity', true)
-        ->assertJsonPath('data.packages.0.target_version', '6.0.2')
+        ->assertJsonPath('data.packages.0.target_version', '6.0.3')
         ->assertJsonPath('data.packages.0.version_status', 'behind')
         ->assertJsonPath('data.packages.1.installed', false)
         ->assertJsonPath('data.packages.2.surface', 'managed_shiny_compatibility')
