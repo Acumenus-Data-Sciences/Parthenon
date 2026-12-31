@@ -343,6 +343,11 @@ Decision log:
   patient records, new permission domains for `commons`, `heor`,
   `investigations`, `publish`, and `abby` with `viewer` read / `researcher`
   write, and `text-to-sql` execute for `researcher` and `data-steward` only.
+- 2026-12-31 13:41:39 UTC (PR #393 merge approval, given directly to
+  `codex:b20e65b3`): owner explicitly approved the GitHub merge of PR #393
+  (`M3.1 Phase 1b` schema/models) only; no shared schema rollout, deployment,
+  Study 114 run, or other PR merge approved by this instruction (merge
+  execution pending verification).
 
 ## Ownership and working rules
 

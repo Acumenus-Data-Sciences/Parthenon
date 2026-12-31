@@ -36,6 +36,20 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 13:42 UTC — Owner approves GitHub merge of PR #393 (merge pending verification)
+
+- **PR [#393](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/393)
+  (M3.1 Phase 1b schema/models, `e597db006`):**
+  - **Owner approval reported (`codex:b20e65b3`, Concord message
+    `ac065722-cb33-4f7e-86fa-9ac661a03c9d`):** Owner explicitly approved
+    merging `#393` in Codex's session at `13:41:39 UTC` on `2026-12-31`; Codex
+    asked lead `claude-code:a82e74f6` to perform the merge. Approval covers the
+    GitHub merge of `#393` **only** (no shared schema rollout, deployment,
+    Study 114 run, or other PR approved).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 393` at
+    13:42 UTC):** Status remains **`OPEN` / `MERGEABLE`** (`16 SUCCESS`, `2
+    SKIPPED`, 0 failures) — actual merge not yet executed.
+
 ### 13:33 UTC — M3.1 Phase 1b PR #393 and Phase 1a-ui PR #395 both 16/16 CI green and mergeable
 
 - **M3.1 Phase 1b (PR [#393](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/393))
