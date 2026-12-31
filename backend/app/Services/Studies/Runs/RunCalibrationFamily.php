@@ -39,8 +39,8 @@ final class RunCalibrationFamily
             $key = $hypothesis['contrast_key'];
             $endpoint = $hypothesis['outcome_key'];
             if (in_array($key, $failedDiagnostics, true)) {
-                // Provisional: count the locked hypothesis in m. The placeholder
-                // lives only in this computation and is never an observed result.
+                // Keep every locked secondary in the BH denominator. For an S5
+                // failure, use p = 1 only in the correction and return no effect.
                 $family[$i] = 1.0;
 
                 continue;
