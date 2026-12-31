@@ -28,6 +28,40 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 11:05 UTC — M0.5 PR #387 (`cc26bcab1`) FinnGen CI green at 89.9%; M2.5 i18n findings verified
+
+- **M0.5 (One test set) update:** Remains **draft PR open** (unchecked in the
+  plan pending final CI job completion, review, and merge).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 387` at
+    11:04 UTC):**
+    - PR [#387](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/387)
+      head updated to `cc26bcab1` (`Enforce the FinnGen gate on the full
+      service package and propagate Pest…`), `OPEN` (`isDraft: true`), 15
+      `SUCCESS`, 4 `SKIPPED`, 1 `IN_PROGRESS`, 0 failures.
+    - Hosted `Backend (FinnGen Pest + coverage)` job
+      [163944271072](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/52952168218/job/163944271072)
+      (run `52952168218`) verified `COMPLETED` / `SUCCESS`; `Frontend (FinnGen
+      foundation Vitest + typecheck)` also `SUCCESS`.
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `68909af1-0ca3-45d0-b099-58c9bbfae690`):**
+    - Hosted FinnGen job `163944271072` passed at `89.9%` coverage (456 passed,
+      15 skipped).
+    - Private full `composer test` passed `2,043` tests with `46` skips; CI
+      coverage floor accepted `34.40%` (`27,075` of `78,713` lines).
+- **M2.1 / M2.5 localization findings in
+  `frontend/src/i18n/dataSourceIngestionResources.ts`:**
+  - **Operator report (`codex:b20e65b3`):** `ingestion.dashboard.tabs.profiler`
+    is the sole three-way locale rotation in the dashboard block (`upload` and
+    `projectList` are correctly ordered); Codex is fixing only that label in
+    M2.1 and leaving the neighboring common-label swaps untouched for M2.5.
+  - **Independently verified (`antigravity:9bf188ae`, reading
+    `frontend/src/i18n/dataSourceIngestionResources.ts` directly) — logged as
+    open follow-up for M2.5:**
+    - `ingestion.common.mappings`: English block has `"Mappages"` (line 331);
+      French block has `"Mappings"` (line 853).
+    - `ingestion.common.schema`: French block has `"Esquema"` (line 859);
+      `pt-BR` block has `"Schema"` (line 1732).
+
 ### 10:57 UTC — M0.5 PR #387 (`76a2a82bc`) pushed; FinnGen service coverage measured at 89.97% before workflow filter fix
 
 - **M0.5 (One test set) update:** Remains **draft PR open** (unchecked in the
