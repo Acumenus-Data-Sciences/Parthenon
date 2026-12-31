@@ -34,6 +34,46 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 13:16 UTC — All ten PRs (#383–#392) merged on `main`; PR #393 open and held for owner decision
+
+- **Additional owner-authorized merges to `main` (executed by
+  `claude-code:a82e74f6`; independently verified via `gh pr view` at 13:15 UTC;
+  nothing deployed, no production migrations run):**
+  - PR [#392](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/392)
+    (`feat/study-design-run-contract`, **M3.1 Phase 1a**) — merged
+    `12:57:33 UTC` (`233b4d2b9`, head `aee14f6e5`). M3.1 remains unchecked.
+  - PR [#386](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/386)
+    (`feature/fhir-export-lifecycle`, **M1.1**) — merged `12:58:50 UTC`
+    (`28bb123fd`, head `98f6f2706`; lineage note
+    `docs/lineage/modules/fhir/2026-12-31-fhir-export-lifecycle.md`). **M1.1
+    remains unchecked** until migrations and code are deployed and verified on
+    production.
+  - PR [#390](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/390)
+    (`docs/m0-8-study-fresh-execution-contract`, **M0.8 accepted spec**) —
+    merged `13:14:57 UTC` (`3b95cb560`, head `3600257c6`; filed at
+    `docs/lineage/design/specs/2026-12-31-study-fresh-execution-contract.md`,
+    `status: accepted`). **M0.8 remains unchecked** (deadlines, retry policy,
+    and compute capacity remain open pending synthetic measurements; awaiting
+    explicit close confirmation).
+- **Full ten-PR merge ledger on `main` (2026-12-31, none deployed to
+  production):** `#383` (`bbac80d88`), `#384` (`be30b6d52`), `#387`
+  (`ceca672fa`), `#385` (`99445a8a7`), `#388` (`8ab5e152c`), `#389`
+  (`466668ef3`), `#391` (`5e9022659`), `#392` (`233b4d2b9`), `#386`
+  (`28bb123fd`), `#390` (`3b95cb560`).
+- **PR [#393](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/393)
+  (M3.1 Phase 1b schema/models, `2df411d53`):** Status **OPEN and held for
+  owner decision** (carries migration
+  `2026_12_31_120000_create_study_run_evidence.php` and was opened outside the
+  prior merge go-ahead). Original CI independently verified green (**16
+  `SUCCESS`, 2 `SKIPPED`, 0 failures**; Codex reported backend job
+  `163994221759` passed `2,067` / `44` skipped across all 5 lanes at `34.52%`
+  combined coverage vs `32%` floor); `1c` stays blocked pending `1b` and legacy
+  gate/result isolation.
+- **PR [#394](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/394)
+  (this progress update):** Merged `origin/main` (`3b95cb560`) and regenerated
+  `docs/lineage/catalog.md`; held pending owner merge approval since it was
+  opened after the prior merge go-ahead.
+
 ### 12:53 UTC — M3.1 Phase 1a PR #392 all checks green & mergeable (15/15); open PR queue clean
 
 - **M3.1 Phase 1a (PR [#392](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/392)):**
