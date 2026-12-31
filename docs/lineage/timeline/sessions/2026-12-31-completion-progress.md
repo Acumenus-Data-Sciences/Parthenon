@@ -27,6 +27,8 @@ related_prs:
   - 394
   - 395
   - 396
+  - 397
+  - 398
 ---
 
 # Parthenon Completion Progress Log
@@ -37,6 +39,45 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 17:16 UTC — M3.1 Phase 1c PR #398 opened in review (`189934eb7`, 4 commits, 28 files)
+
+- **M3.1 Phase 1c (Legacy isolation & audited run gate decisions):** Status
+  **PR open / in review** (M3.1 remains unchecked; `1d` held until `1c` is
+  reviewed and merged; `#393` schema requires separate authorization before
+  deployment).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 398` at
+    17:16 UTC):**
+    - PR [#398](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/398)
+      (`feat/study-run-gate-decisions` → `main`, head `189934eb7`, title
+      `feat(studies): isolate legacy evidence and audit run gate decisions
+      (M3.1 Phase 1c)`) is `OPEN`, `isDraft: false`, `MERGEABLE`.
+    - Confirmed 4 commits off `7ab5e6230`: `7d60e8c36` (isolate legacy gate and
+      result access), `70cb6bb09` (transactional application audit in decision
+      transaction), `d189d2791` (shared diagnostic & calibration threshold
+      checks), `189934eb7` (run-scoped gate decisions with audited review).
+    - Confirmed 28 changed files and **0 new migrations**; hosted CI running
+      (`7 SUCCESS`, `9 IN_PROGRESS`, `3 SKIPPED`, 0 failures).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `5c4113d5-5585-4641-b7ef-4383c3d2278d`):**
+    - Delivers legacy gate/result/projection/relay isolation, opt-in atomic
+      `AuditDispatcher`, consolidated thresholds excluding reserved executions
+      from legacy manuscripts, run/site revisions with pinned evidence and
+      carry-forward, PI/statistician or audited super-admin actions,
+      S3/S4-only scientific overrides, and S7 primary calibration references
+      from every required site (no client evaluation or run creation).
+    - New routes verified via `php artisan route:list` under `auth:sanctum` +
+      `studies.view`/`studies.edit`.
+    - Local verification on private disposable Postgres: `vendor/bin/pest`
+      (study, design, legacy, gate, audit, permission, retention) `311` passed /
+      `1,765` assertions twice (second run with `--fail-on-skipped
+      --order-by=random --random-order-seed=3112026`); two blocked independent
+      PHP/Postgres workers verified one decision + HTTP 409 for distinct
+      reviewers and identical ID twice for replay (one audit row each).
+    - `php scripts/pest-lane.php --check`, Pint, PHPStan, `tsc -b`, isolated
+      Vite build (existing `>500 kB` warning), `graphify update .`,
+      `git diff --check`, and standard hooks passed. No shared DB, deployment,
+      or live Study 114 access.
 
 ### 16:45 UTC — Four more PRs merged (#393, #395, #396, #394; 14 total on `main`); M1.2 closed; M3.1 `1c` unblocked
 
