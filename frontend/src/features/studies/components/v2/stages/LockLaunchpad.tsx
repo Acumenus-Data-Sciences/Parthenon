@@ -5,6 +5,8 @@ import { tAuto } from "@/i18n/autoUserFacing";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/Modal";
 import type { useStudyDesignWorkbench } from "../../../hooks/useStudyDesignWorkbench";
+import { StudyExecutionContractEditor, type ContractWorkbench } from "../../StudyExecutionContractEditor";
+import { currentReadiness } from "../../workbench/studyExecutionContract";
 import {
   buildPreflightItems,
   hasOpenQuestions,
@@ -44,7 +46,7 @@ interface LockLaunchpadProps {
     | "lockGateMessage"
     | "lockConfirmOpen"
     | "setLockConfirmOpen"
-  >;
+  > & ContractWorkbench;
   /** Study title for the headline. */
   studyTitle: string;
   /** Invoked when the user requests to navigate to a specific station. */
@@ -72,7 +74,7 @@ export function LockLaunchpad({
     setLockConfirmOpen,
   } = workbench;
 
-  const readiness = lockReadinessQuery.data ?? null;
+  const readiness = currentReadiness(lockReadinessQuery);
   const isLockedVersion = String(selectedVersion?.status ?? "").toLowerCase() === "locked"
     || selectedVersion?.locked_at != null;
 
@@ -93,16 +95,15 @@ export function LockLaunchpad({
   // React docs) to reset local state when the relevant props change.
   // Storing prev values in useState avoids both the setState-in-effect and
   // refs-during-render lint rules.
-  const [prevVersionId, setPrevVersionId] = useState<number | null>(
-    selectedVersion?.id ?? null,
-  );
+  const revision = selectedVersion ? selectedVersion.id + "@" + selectedVersion.updated_at : null;
+  const [previousRevision, setPreviousRevision] = useState(revision);
   const [acknowledged, setAcknowledged] = useState(false);
   const [sealPhase, setSealPhase] = useState<SealPhase>("idle");
 
-  if (prevVersionId !== (selectedVersion?.id ?? null)) {
-    setPrevVersionId(selectedVersion?.id ?? null);
+  if (previousRevision !== revision) {
+    setPreviousRevision(revision);
     if (acknowledged) setAcknowledged(false);
-    if (sealPhase !== "idle") setSealPhase("idle");
+    if (!isLockedVersion && sealPhase !== "idle") setSealPhase("idle");
   }
 
   const [prevGateMessage, setPrevGateMessage] = useState<string | null>(lockGateMessage);
@@ -120,9 +121,11 @@ export function LockLaunchpad({
     }
   }
 
+  if (workbench.lockEditsPending && acknowledged) setAcknowledged(false);
   const openQuestions = hasOpenQuestions(preflightItems);
   const { ready, needsAcknowledge } = isReadyToLock(preflightItems, acknowledged);
-  const canSubmitLock = ready && selectedSession != null && selectedVersion != null && !isLockedVersion;
+  const canSubmitLock = ready && readiness?.can_lock === true && !readiness.locked && selectedSession != null
+    && selectedVersion != null && !isLockedVersion && !workbench.lockEditsPending;
 
   // Lock animation choreography:
   //
@@ -173,14 +176,17 @@ export function LockLaunchpad({
 
   if (isLockedVersion) {
     return (
-      <LockedReadOnlyView
-        preflightItems={preflightItems}
-        manifestNodes={manifestNodes}
-        provenance={provenance}
-        studyTitle={studyTitle}
-        version={selectedVersion}
-        onNavigateStation={onNavigateStation}
-      />
+      <>
+        <StudyExecutionContractEditor workbench={workbench} />
+        <LockedReadOnlyView
+          preflightItems={preflightItems}
+          manifestNodes={manifestNodes}
+          provenance={provenance}
+          studyTitle={studyTitle}
+          version={selectedVersion}
+          onNavigateStation={onNavigateStation}
+        />
+      </>
     );
   }
 
@@ -207,7 +213,7 @@ export function LockLaunchpad({
   // the seal animation. The Modal stays open during the mutation; it closes
   // automatically when the hook's onSuccess/onError callbacks resolve.
   const handleUserConfirmLock = (): void => {
-    if (lockDesignVersion.isPending || sealPhase !== "idle") return;
+    if (!canSubmitLock || lockDesignVersion.isPending || sealPhase !== "idle") return;
     sealStartedAtRef.current = Date.now();
     setSealPhase("stamping");
     handleConfirmLock();
@@ -220,20 +226,22 @@ export function LockLaunchpad({
   };
 
   const acknowledgeClicked = (): void => {
-    if (!openQuestions) return;
+    if (!needsAcknowledge || workbench.lockEditsPending) return;
     setAcknowledged(true);
   };
 
   const lockGate = !selectedSession || !selectedVersion
     ? tAuto("studies.v2.lock.gate.noVersion")
-    : !ready
+    : workbench.lockEditsPending
+      ? t("studies.executionReview.unsaved")
+    : !ready || readiness?.can_lock !== true
       ? needsAcknowledge
         ? tAuto("studies.v2.lock.gate.acknowledgeFirst")
         : tAuto("studies.v2.lock.gate.unresolved")
       : null;
 
   return (
-    <div className="flex flex-col gap-5 pb-6">
+    <div className="flex min-w-56 flex-col gap-5 pb-6">
       {/* Header — no eyebrow, no serif */}
       <header className="flex flex-col gap-1.5">
         <h2 className="text-sm font-semibold text-text-primary m-0">
@@ -243,6 +251,13 @@ export function LockLaunchpad({
           {tAuto("studies.v2.lock.headerProse")}
         </p>
       </header>
+
+      <StudyExecutionContractEditor workbench={workbench} />
+      {!readiness && !lockReadinessQuery.isFetching && selectedVersion && (
+        <button type="button" className="btn btn-sm self-start" onClick={() => void lockReadinessQuery.refetch()}>
+          {t("studies.executionReview.refresh")}
+        </button>
+      )}
 
       {/* Preflight checklist */}
       <section
@@ -308,7 +323,7 @@ export function LockLaunchpad({
       </section>
 
       {/* Action footer */}
-      <footer className="flex items-center justify-end gap-3 pt-1">
+      <footer className="flex flex-wrap items-center justify-end gap-3 pt-1">
         <button
           type="button"
           className={cn(
@@ -319,9 +334,9 @@ export function LockLaunchpad({
               : "text-text-muted hover:text-text-secondary",
           )}
           onClick={acknowledgeClicked}
-          disabled={!openQuestions || acknowledged}
+          disabled={!needsAcknowledge || acknowledged || workbench.lockEditsPending}
           title={
-            !openQuestions
+            !needsAcknowledge
               ? tAuto("studies.v2.lock.acknowledgeDisabled")
               : acknowledged
                 ? tAuto("studies.v2.lock.acknowledgedTitle")
@@ -330,7 +345,7 @@ export function LockLaunchpad({
         >
           {acknowledged
             ? tAuto("studies.v2.lock.acknowledged")
-            : tAuto("studies.v2.lock.acknowledgeOpenQuestions")}
+            : openQuestions ? tAuto("studies.v2.lock.acknowledgeOpenQuestions") : t("studies.executionReview.acknowledge")}
         </button>
         <button
           type="button"
@@ -374,7 +389,7 @@ export function LockLaunchpad({
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              disabled={lockDesignVersion.isPending}
+              disabled={lockDesignVersion.isPending || !canSubmitLock}
               onClick={handleUserConfirmLock}
             >
               {lockDesignVersion.isPending ? (

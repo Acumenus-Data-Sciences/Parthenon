@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import type {
   StudyCreatePayload,
   StudyUpdatePayload,
@@ -298,6 +299,8 @@ export function useStudyDesignLockReadiness(slug: string | null, sessionId: numb
   return useQuery({
     queryKey: ["studies", slug, "design-sessions", sessionId, "versions", versionId, "lock-readiness"],
     queryFn: () => getStudyDesignLockReadiness(slug!, sessionId!, versionId!),
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
     enabled: slug != null && slug !== "" && sessionId != null && versionId != null,
   });
 }
@@ -702,6 +705,14 @@ export function useLockStudyDesignVersion() {
       versionId: number;
       ifUnmodifiedSince?: string | null;
     }) => lockStudyDesignVersion(slug, sessionId, versionId, ifUnmodifiedSince),
+    onError: (error, { slug }) => {
+      // An analysis or site's eligibility can change between readiness and
+      // confirmation. Refresh the choices before the reviewer tries again.
+      if (isAxiosError(error) && error.response?.status === 422) {
+        void queryClient.invalidateQueries({ queryKey: ["studies", slug, "sites"] });
+        void queryClient.invalidateQueries({ queryKey: ["studies", slug, "analyses"] });
+      }
+    },
     onSuccess: (_data, variables) => {
       invalidateStudyDesignCompiler(queryClient, variables.slug, variables.sessionId, variables.versionId);
       queryClient.invalidateQueries({ queryKey: ["studies", variables.slug, "artifacts"] });

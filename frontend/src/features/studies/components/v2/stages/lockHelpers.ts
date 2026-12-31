@@ -8,6 +8,7 @@ import {
   recordValue,
   specToForm,
   textValue,
+  valueAt,
   versionSpec,
 } from "../../workbench/studyDesignWorkbenchHelpers";
 import { buildIntentReviewAssistance } from "../../studyDesignIntentAssistance";
@@ -333,7 +334,9 @@ function analysesPreflight(
   readiness: StudyDesignLockReadiness | null,
 ): PreflightItem {
   const summaryCount = readiness?.summary?.materialized_analysis_plans;
-  const drafts = assets.filter((asset) => asset.asset_type === "analysis_plan");
+  const drafts = assets.filter((asset) => asset.asset_type === "analysis_plan"
+    || (asset.asset_type === "imported_study_analysis"
+      && asset.verification_status === "verified" && asset.materialized_id != null));
   const materialized = typeof summaryCount === "number"
     ? summaryCount
     : drafts.filter((asset) => asset.materialized_id != null).length;
@@ -405,10 +408,16 @@ export function buildPreflightItems(
       status: statusFromChecklist(intentCheck),
     }
     : intentPreflight(version, readiness);
+  // The lock service treats absent recommendations and concept-set drafts
+  // as warnings. Apply that verdict only to reviewed, lockable estimations.
+  const reviewed = readiness?.can_lock === true && !readiness.locked &&
+    valueAt(version, "normalized_spec_json.validation_plan.execution_contract.primaries_reviewed") === true;
+  const advisory = (item: PreflightItem): PreflightItem =>
+    reviewed && item.status === "not-started" ? { ...item, status: "warning" } : item;
   return [
     intentItem,
-    phenotypesPreflight(assets, readiness),
-    conceptSetsPreflight(assets, readiness),
+    advisory(phenotypesPreflight(assets, readiness)),
+    advisory(conceptSetsPreflight(assets, readiness)),
     cohortsPreflight(readiness),
     feasibilityPreflight(assets, readiness),
     analysesPreflight(assets, readiness),

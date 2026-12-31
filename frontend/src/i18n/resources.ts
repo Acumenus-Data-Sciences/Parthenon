@@ -20,6 +20,7 @@ import { publishCareGapRiskResources } from "./publishCareGapRiskResources";
 import { smallWorkbenchResources } from "./smallWorkbenchResources";
 import { standardProsResources } from "./standardProsResources";
 import { strategusResources } from "./strategusResources";
+import { studyExecutionResources } from "./studyExecutionResources";
 
 type MessageTree = {
   [key: string]: string | MessageTree | null;
@@ -7824,6 +7825,7 @@ function appForLocale(locale: string): MessageTree {
     publishCareGapRiskResources,
     smallWorkbenchResources,
     strategusResources,
+    studyExecutionResources,
     autoUserFacingResources,
   ];
 

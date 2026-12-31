@@ -12,6 +12,8 @@ interface StudyDesignLockPanelProps {
   readiness: StudyDesignLockReadiness | null;
   isLoading: boolean;
   isLocking: boolean;
+  editsPending?: boolean;
+  onRefresh?: () => void;
   versionStatus: string;
   onLock: () => void;
 }
@@ -20,6 +22,8 @@ export function StudyDesignLockPanel({
   readiness,
   isLoading,
   isLocking,
+  editsPending,
+  onRefresh,
   versionStatus,
   onLock,
 }: StudyDesignLockPanelProps) {
@@ -35,8 +39,10 @@ export function StudyDesignLockPanel({
   const provenance = readiness?.provenance_summary;
   const packageArtifact = readiness?.package_artifact;
   const locked = readiness?.locked === true || versionStatus === "locked";
-  const canLock = readiness?.can_lock === true && !locked;
-  const lockGate = locked
+  const canLock = readiness?.can_lock === true && !locked && !editsPending;
+  const lockGate = editsPending
+    ? t("studies.executionReview.unsaved")
+    : locked
     ? "This design package is already locked."
     : isLoading
       ? t("studies.workbench.messages.checkingPackageReadiness")
@@ -45,7 +51,7 @@ export function StudyDesignLockPanel({
         : null;
 
   return (
-    <div className="rounded-lg border border-border-default bg-surface-raised p-4 space-y-4">
+    <div className="min-w-56 rounded-lg border border-border-default bg-surface-raised p-4 space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-sm font-semibold text-text-secondary">
@@ -68,6 +74,9 @@ export function StudyDesignLockPanel({
       </div>
 
       <LockActionGateHint message={!canLock ? lockGate : null} />
+      {!locked && !isLoading && !readiness && onRefresh && (
+        <button type="button" className="btn btn-sm" onClick={onRefresh}>{t("studies.executionReview.refresh")}</button>
+      )}
 
       <div className="grid gap-2 sm:grid-cols-5">
         <LockMetric label={t("studies.workbench.labels.conceptSetsMetric")} value={summary?.materialized_concept_sets ?? 0} tone={summary?.materialized_concept_sets ? "success" : "warning"} />
@@ -129,7 +138,7 @@ export function StudyDesignLockPanel({
         </div>
       )}
 
-      {!isLoading && readiness?.status === "ready" && (
+      {canLock && !isLoading && readiness?.status === "ready" && (
         <p className="text-xs text-success">{t("studies.workbench.messages.readyToLock")}</p>
       )}
 
