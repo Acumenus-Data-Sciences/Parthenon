@@ -28,6 +28,37 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 11:12 UTC — M0.5 PR #387 READY for owner review (16/16 checks green); M4.4 flake logged
+
+- **M0.5 (One test set):** Status **PR ready for owner review** (remains
+  unchecked in the plan pending owner merge).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 387` at
+    11:12 UTC):**
+    - PR [#387](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/387)
+      (`fix/ci-pest-lane-coverage` → `main`, head
+      `cc26bcab11a8ce1eb724828153e45cf449bb876e`) is `OPEN`, `isDraft: false`.
+    - PR checks: **16 `SUCCESS`, 4 `SKIPPED`, 0 failures**, including
+      `Backend (Laravel)` job
+      [163944383106](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/52952168200/job/163944383106)
+      (run `52952168200`) and `Backend (FinnGen Pest + coverage)` job
+      [163944271072](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/52952168218/job/163944271072)
+      (run `52952168218`).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `65be7e72-f405-41eb-828e-69a38446f673`):**
+    - Hosted CI `composer test -- --coverage-clover=coverage.xml` (job
+      `163944383106`) covered 330 default test files: `2,045` passed / `44`
+      skipped, `34.39%` (`27,073 / 78,713`) against the unchanged `32%` floor.
+    - Separate full `app/Services/FinnGen` package run (job `163944271072`)
+      passed `456` / `15` skipped at `89.9%` against the unchanged `80%` floor.
+    - All 6 guard and combiner tests, negative tests for missing files and
+      non-zero exits, Pint, PHPStan, and `composer validate` passed; local
+      isolated full run passed `2,043` / `46` skipped at `34.40%`. No schema
+      changes outside disposable test services.
+    - **Logged follow-up flake under M4.4:** A second stand-alone FinnGen run
+      reusing prior test-service data hit an idempotency conflict at
+      `backend/tests/Unit/FinnGen/EnforceFinnGenIdempotencyTest.php:112` (fresh
+      hosted run passed; left unmodified in M0.5).
+
 ### 11:06 UTC — M0.4 PR #385 READY for owner review (all CI & Darkstar FinnGen green)
 
 - **M0.4 (Green `main`):** Status **PR ready for owner review** (remains
