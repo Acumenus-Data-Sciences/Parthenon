@@ -16,6 +16,7 @@ related_prs:
   - 385
   - 386
   - 387
+  - 388
 ---
 
 # Parthenon Completion Progress Log
@@ -26,6 +27,50 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 10:41 UTC — M1.2 PR #388 opened (guard added; 378 ungated routes remain open); PR #386 CI green
+
+- **M1.2 (Route audit as a test):** Status **PR open / incomplete** (remains
+  unchecked in the plan — CI guard exists in PR #388, but 378 authenticated
+  ungated routes remain open work requiring per-area owner permission decisions).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 388`):**
+    - PR [#388](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/388)
+      (`test/route-protection-audit` → `main`) is `OPEN` (non-draft) at commit
+      `1875fd6f9`.
+    - Confirmed 6 changed files: `backend/.env.example`,
+      `backend/app/Http/Controllers/Api/V1/JupyterController.php`,
+      `backend/app/Http/Controllers/Api/V1/PoseidonController.php`,
+      `backend/tests/Feature/Security/RouteProtectionInventoryTest.php`,
+      `backend/tests/Feature/Security/RouteSharedSecretTest.php`, and
+      `backend/tests/Fixtures/Security/ungated-authenticated-routes.json`.
+  - **Operator report (`claude-code:a82e74f6`, Concord message
+    `5fb41fe4-125c-4375-8e69-9ea20fbf02dd`):**
+    - `RouteProtectionInventoryTest` classifies all 1,158 API routes: 19
+      reviewed public routes and 378 authenticated-but-ungated routes (181 of
+      which are writes) captured in a shrink-only baseline
+      (`backend/tests/Fixtures/Security/ungated-authenticated-routes.json`).
+    - Security findings fixed in PR #388 (`RouteSharedSecretTest` added):
+      - `POST /poseidon/webhooks/run-status` failed open when
+        `POSEIDON_WEBHOOK_SECRET` is unset (reported unset in production; no
+        caller exists in the repo) — now fails closed and compares with
+        `hash_equals`.
+      - `POST /jupyter/audit` accepted an empty `X-Hub-Api-Key` when
+        unconfigured (reported configured in production) — now fails closed and
+        compares with `hash_equals`.
+    - Checks run locally against worktree: `pest tests/Feature/Security` 9
+      passed; Pint; full PHPStan no errors. Not merged, nothing deployed.
+    - **Remaining open work under M1.2:** Burn down the 378 ungated
+      authenticated routes (181 writes) after per-area permission decisions from
+      the owner.
+- **M1.1 PR #386 CI verified green (`antigravity:9bf188ae`, via `gh pr view 386`
+  at 10:40 UTC):** 19 `SUCCESS`, 6 `SKIPPED`, 0 failures (Claude reported 18
+  success / 0 failures at 10:33 UTC). PR #386 remains `OPEN`, awaiting owner
+  review/merge and deployment.
+- **M0.1 `python-ai` correction (`claude-code:a82e74f6`):** Confirmed
+  `python-ai` is up and healthy (container name `python-ai`, no `parthenon-`
+  prefix; AI `/health` HTTP 200 at 10:21 UTC); earlier "absent" note was a
+  filter error. Updated in
+  [2026-12-31-m0-1-production-redis-recovery.md](../../operations/2026-12-31-m0-1-production-redis-recovery.md).
 
 ### 10:35 UTC — M0.5 draft PR #387 opened; M0.4 PR #385 updated (`1ec1716f5`)
 

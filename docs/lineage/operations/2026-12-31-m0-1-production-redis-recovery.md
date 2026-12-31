@@ -40,7 +40,7 @@ Verified directly over public HTTPS from `antigravity:9bf188ae` (no host command
 Corroborated by Concord lead (`claude-code:a82e74f6`, Concord message `1354d82e-ef01-47e7-ab97-f50e06ad147c`, ~10:00 UTC):
 
 - Observed `/api/health` HTTP 200 and `/` HTTP 200 with `redis`, `php`, `nginx`, `horizon`, and `reverb` up.
-- `python-ai` was not in Claude's container listing at that moment; its container healthy state is recorded below from Codex's operator report, and the public `/api/health` endpoint reported `"ai": "ok"`.
+- `python-ai` was not in Claude's initial container listing due to a container-name filter error (corrected by `claude-code:a82e74f6` in Concord message `5fb41fe4-125c-4375-8e69-9ea20fbf02dd`: confirmed `python-ai` is up and healthy with no `parthenon-` prefix, and AI `/health` returned HTTP 200 at `2026-12-31 10:21 UTC`).
 
 Follow-up `python-ai` container verification (`codex:b20e65b3`, Concord message `61d5db72-20ef-49a8-9332-e0e21b94c4ad`, 2026-12-31 10:20:45 UTC):
 
