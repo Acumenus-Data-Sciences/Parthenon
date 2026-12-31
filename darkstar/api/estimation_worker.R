@@ -49,6 +49,9 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
       }
     } else {
       ps_method <- tolower(ps_spec$method %||% "matching")
+      # "iptw" used to trim the score tails and then fit an unweighted,
+      # unstratified model: a crude comparison under an adjusted label.
+      if (ps_enabled) assert_supported_ps_method(ps_method)
     }
 
     # ── Step 1: Establish database connection ──────────────────
@@ -108,14 +111,12 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
     # Prior-outcome exclusions can change the population. Refit each
     # endpoint and control with the same propensity-score design.
     is_stratified <- ps_enabled && ps_method %in% c("matching", "stratification")
-    # Only the legacy worker has the historical trim-only fallback.
-    adjustment <- if (!ps_enabled) "none" else if (is_stratified) ps_method else "trimming"
+    adjustment <- if (ps_enabled) ps_method else "none"
     ps_parameters <- switch(adjustment,
       matching = list(caliper = as.numeric(ps_spec$matching$caliper %||% 0.2),
                       maxRatio = as.integer(ps_spec$matching$ratio %||% 1)),
       stratification = list(numberOfStrata = as.integer(ps_spec$stratification$num_strata %||%
         ps_spec$stratification$numStrata %||% (if (reserved) ps_spec$stratification$strata) %||% 5)),
-      trimming = list(trimFraction = as.numeric(ps_spec$trimming %||% 0.05)),
       list()
     )
     fit_ps <- function(population) {
@@ -138,8 +139,6 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
           matchOnPsArgs = do.call(CohortMethod::createMatchOnPsArgs, ps_parameters)),
         stratification = CohortMethod::stratifyByPs(population = ps,
           stratifyByPsArgs = do.call(CohortMethod::createStratifyByPsArgs, ps_parameters)),
-        trimming = CohortMethod::trimByPs(population = ps,
-          trimByPsArgs = do.call(CohortMethod::createTrimByPsArgs, ps_parameters)),
         stop("Missing propensity-score adjustment")
       )
     }
@@ -317,15 +316,12 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
             outcomeId        = nc_id,
             createStudyPopulationArgs = nc_popArgs
           )
-          if (reserved) {
-            nc_pop <- adjust_ps(fit_ps(nc_pop))
-            nc_model <- fit_outcome(nc_pop)
-            adjusted_controls <- c(adjusted_controls, nc_id)
-          } else {
-            # Preserve standalone calibration for existing analyses.
-            nc_fitArgs <- CohortMethod::createFitOutcomeModelArgs(modelType = model_type, stratified = FALSE)
-            nc_model <- CohortMethod::fitOutcomeModel(population = nc_pop, fitOutcomeModelArgs = nc_fitArgs)
-          }
+          # Calibration is only valid when each control goes through the
+          # endpoint's design. An unadjusted control measures confounding
+          # the endpoint analysis has already removed.
+          if (ps_enabled) nc_pop <- adjust_ps(fit_ps(nc_pop))
+          nc_model <- fit_outcome(nc_pop)
+          adjusted_controls <- c(adjusted_controls, nc_id)
 
           nc_lr <- tryCatch(coef(nc_model), error = function(e) NA_real_)
           # Derive the SE from the log-scale CI exactly as the primary-outcome

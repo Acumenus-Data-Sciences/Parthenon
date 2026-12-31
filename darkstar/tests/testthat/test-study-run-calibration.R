@@ -129,7 +129,7 @@ testthat::test_that("the study handler preserves the execution, outcome diagnost
   computeMdrr = function(...) list(mdrr = 1.2))
 })
 
-testthat::test_that("reserved controls use the outcome adjustment and conditioning while legacy controls stay unchanged", {
+testthat::test_that("controls use the outcome adjustment and conditioning in study runs and standalone analyses", {
   worker <- run_estimation_pipeline
   env <- new.env(parent = environment(worker))
   env$connect_with_retry <- env$safe_disconnect <- env$build_covariate_settings <- function(...) NULL
@@ -186,17 +186,33 @@ testthat::test_that("reserved controls use the outcome adjustment and conditioni
     testthat::expect_length(partial$calibration$calibrated_estimates, 0)
     seen$failed_ps <- NULL
 
+    # Standalone analyses: the same rule without the study-run evidence.
     spec$study_run <- NULL
-    spec$propensity_score$method <- "iptw"
-    worker(spec, NULL, create_analysis_logger())
-    testthat::expect_equal(seen$fits[["3"]], list(scored = 3L, adjustment = "trimming",
-      args = list(trimFraction = .075), stratified = FALSE))
-    spec$propensity_score$method <- "matching"
     seen$fits <- list()
-    legacy <- worker(spec, NULL, create_analysis_logger())
-    testthat::expect_true(seen$fits[["3"]]$stratified)
-    testthat::expect_equal(seen$fits[["8"]], list(scored = NULL, adjustment = NULL, args = NULL, stratified = FALSE))
-    testthat::expect_null(legacy$calibration$control_design)
+    for (unsupported in c("iptw", "IPTW", "trimming")) {
+      spec$propensity_score$method <- unsupported
+      testthat::expect_error(worker(spec, NULL, create_analysis_logger()), "not implemented")
+    }
+    testthat::expect_length(seen$fits, 0)
+    for (method in c("matching", "stratification")) {
+      spec$propensity_score$method <- method
+      seen$fits <- list()
+      legacy <- worker(spec, NULL, create_analysis_logger())
+      args <- switch(method, matching = list(caliper = .17, maxRatio = 2L),
+                     stratification = list(numberOfStrata = 5L))
+      for (id in c(3L, 8L, 9L)) {
+        testthat::expect_equal(seen$fits[[as.character(id)]],
+          list(scored = id, adjustment = method, args = args, stratified = TRUE))
+      }
+      testthat::expect_null(legacy$calibration$control_design)
+    }
+    # Without a propensity score the endpoint is crude, and so are its controls.
+    spec$propensity_score <- list(enabled = FALSE, method = "iptw")
+    seen$fits <- list()
+    worker(spec, NULL, create_analysis_logger())
+    for (id in c("3", "8", "9")) {
+      testthat::expect_equal(seen$fits[[id]], list(scored = NULL, adjustment = NULL, args = NULL, stratified = FALSE))
+    }
   }, .package = "CohortMethod",
   getDbCohortMethodData = function(...) NULL, createGetDbCohortMethodDataArgs = function(...) NULL,
   createStudyPopulation = function(outcomeId, ...) {
@@ -218,11 +234,6 @@ testthat::test_that("reserved controls use the outcome adjustment and conditioni
   stratifyByPs = function(population, stratifyByPsArgs) {
     attr(population, "adjustment") <- "stratification"
     attr(population, "args") <- list(numberOfStrata = stratifyByPsArgs$numberOfStrata)
-    population
-  },
-  trimByPs = function(population, trimByPsArgs) {
-    attr(population, "adjustment") <- "trimming"
-    attr(population, "args") <- list(trimFraction = trimByPsArgs$trimFraction)
     population
   },
   computeCovariateBalance = function(...) data.frame(afterMatchingStdDiff = .02),

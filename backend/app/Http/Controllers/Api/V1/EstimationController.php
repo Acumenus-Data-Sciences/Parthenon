@@ -23,6 +23,15 @@ class EstimationController extends Controller
     use AppliesLibraryListFilters;
 
     /**
+     * Propensity-score adjustments the R pipeline implements. "iptw" used to
+     * be accepted, but it only trimmed the score tails and fitted an
+     * unweighted model, so it is refused until real weighting exists.
+     */
+    private const PS_METHODS = 'matching,stratification';
+
+    private const PS_METHOD_MESSAGE = 'IPTW is not implemented. Choose propensity-score matching or stratification.';
+
+    /**
      * GET /v1/estimations
      *
      * List all estimation analyses (paginated), with latest execution status.
@@ -101,7 +110,7 @@ class EstimationController extends Controller
             'design_json.model.endAnchor' => 'nullable|string',
             'design_json.propensityScore' => 'nullable|array',
             'design_json.propensityScore.enabled' => 'nullable|boolean',
-            'design_json.propensityScore.method' => 'nullable|string|in:matching,stratification,iptw',
+            'design_json.propensityScore.method' => 'nullable|string|in:'.self::PS_METHODS,
             'design_json.propensityScore.trimming' => 'nullable|numeric|min:0|max:0.5',
             'design_json.propensityScore.matching' => 'nullable|array',
             'design_json.propensityScore.matching.ratio' => 'nullable|integer|min:1|max:100',
@@ -116,7 +125,7 @@ class EstimationController extends Controller
             'design_json.studyPeriod' => 'nullable|array',
             'design_json.studyPeriod.startDate' => 'nullable|date',
             'design_json.studyPeriod.endDate' => 'nullable|date',
-        ]);
+        ], ['design_json.propensityScore.method.in' => self::PS_METHOD_MESSAGE]);
 
         try {
             $analysis = EstimationAnalysis::create([
@@ -181,7 +190,7 @@ class EstimationController extends Controller
             'design_json.model.endAnchor' => 'nullable|string',
             'design_json.propensityScore' => 'nullable|array',
             'design_json.propensityScore.enabled' => 'nullable|boolean',
-            'design_json.propensityScore.method' => 'nullable|string|in:matching,stratification,iptw',
+            'design_json.propensityScore.method' => 'nullable|string|in:'.self::PS_METHODS,
             'design_json.propensityScore.trimming' => 'nullable|numeric|min:0|max:0.5',
             'design_json.propensityScore.matching' => 'nullable|array',
             'design_json.propensityScore.matching.ratio' => 'nullable|integer|min:1|max:100',
@@ -196,7 +205,7 @@ class EstimationController extends Controller
             'design_json.studyPeriod' => 'nullable|array',
             'design_json.studyPeriod.startDate' => 'nullable|date',
             'design_json.studyPeriod.endDate' => 'nullable|date',
-        ]);
+        ], ['design_json.propensityScore.method.in' => self::PS_METHOD_MESSAGE]);
 
         try {
             $estimation->update($validated);
@@ -238,6 +247,16 @@ class EstimationController extends Controller
         $validated = $request->validate([
             'source_id' => 'required|integer|exists:sources,id',
         ]);
+
+        // Analyses saved before the option was withdrawn still carry it.
+        $propensityScore = $estimation->design_json['propensityScore'] ?? [];
+        $method = strtolower((string) ($propensityScore['method'] ?? 'matching'));
+        if (($propensityScore['enabled'] ?? false) && ! in_array($method, explode(',', self::PS_METHODS), true)) {
+            return response()->json([
+                'message' => self::PS_METHOD_MESSAGE,
+                'errors' => ['design_json.propensityScore.method' => [self::PS_METHOD_MESSAGE]],
+            ], 422);
+        }
 
         try {
             $source = Source::with('daimons')->findOrFail($validated['source_id']);

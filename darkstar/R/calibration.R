@@ -18,6 +18,18 @@ library(EmpiricalCalibration)
 # Legacy analyses only. A study run must supply the locked minimum (default 25).
 CALIBRATION_MIN_CONTROLS <- 5L
 
+# Propensity-score methods the estimation pipelines implement. Anything else
+# (including "iptw", which has no weighted outcome model here) must be refused
+# rather than silently fitted without adjustment.
+SUPPORTED_PS_METHODS <- c("matching", "stratification")
+
+assert_supported_ps_method <- function(method) {
+  if (!is.character(method) || length(method) != 1L || !method %in% SUPPORTED_PS_METHODS) {
+    stop("Propensity-score method is not implemented. Use matching or stratification")
+  }
+  invisible(method)
+}
+
 run_calibration_minimum <- function(run) {
   if (is.null(run)) return(CALIBRATION_MIN_CONTROLS)
   n <- run$min_informative_negative_controls

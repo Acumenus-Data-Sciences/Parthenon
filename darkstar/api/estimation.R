@@ -49,6 +49,14 @@ function(body, response) {
       return(run_estimation_pipeline(spec, create_hades_connection(spec$source), logger))
     }
 
+    ps_spec      <- spec$propensity_score %||% spec$propensityScore %||% list()
+    ps_enabled   <- isTRUE(ps_spec$enabled)
+    ps_method    <- tolower(ps_spec$method %||% "matching")
+    # "iptw" used to trim the score tails and then fit an unweighted,
+    # unstratified model: a crude comparison under an adjusted label.
+    # Refuse before any database work.
+    if (ps_enabled) assert_supported_ps_method(ps_method)
+
     # ── Step 1: Establish database connection ──────────────────
     logger$info("Connecting to CDM database")
     connectionDetails <- create_hades_connection(spec$source)
@@ -103,9 +111,6 @@ function(body, response) {
     tar_start    <- as.integer(spec$model$time_at_risk_start %||% spec$model$timeAtRiskStart %||% 1)
     tar_end      <- as.integer(spec$model$time_at_risk_end   %||% spec$model$timeAtRiskEnd   %||% 9999)
     end_anchor   <- spec$model$end_anchor %||% spec$model$endAnchor %||% "cohort end"
-    ps_spec      <- spec$propensity_score %||% spec$propensityScore %||% list()
-    ps_enabled   <- isTRUE(ps_spec$enabled)
-    ps_method    <- tolower(ps_spec$method %||% "matching")
 
     estimates_list <- list()
     balance_all    <- NULL
@@ -197,7 +202,7 @@ function(body, response) {
             population     = ps,
             matchOnPsArgs  = matchArgs
           )
-        } else if (ps_method == "stratification") {
+        } else {
           n_strata <- as.integer(ps_spec$stratification$num_strata %||% ps_spec$stratification$numStrata %||% ps_spec$stratification$strata %||% 5)
           stratArgs <- CohortMethod::createStratifyByPsArgs(
             numberOfStrata = n_strata
@@ -205,16 +210,6 @@ function(body, response) {
           adjusted_pop <- CohortMethod::stratifyByPs(
             population        = ps,
             stratifyByPsArgs  = stratArgs
-          )
-        } else {
-          # IPTW — trim extreme values
-          trim_frac <- as.numeric(ps_spec$trimming %||% 0.05)
-          trimArgs <- CohortMethod::createTrimByPsArgs(
-            trimFraction = trim_frac
-          )
-          adjusted_pop <- CohortMethod::trimByPs(
-            population    = ps,
-            trimByPsArgs  = trimArgs
           )
         }
 
@@ -326,12 +321,43 @@ function(body, response) {
             outcomeId        = nc_id,
             createStudyPopulationArgs = nc_popArgs
           )
+          # Calibration is only valid when each control goes through the
+          # endpoint's design. An unadjusted control measures confounding
+          # the endpoint analysis has already removed.
+          if (ps_enabled) {
+            nc_ps <- CohortMethod::createPs(
+              cohortMethodData = cmData,
+              population       = nc_pop,
+              createPsArgs     = CohortMethod::createCreatePsArgs(
+                maxCohortSizeForFitting = 250000,
+                errorOnHighCorrelation = FALSE,
+                stopOnError = FALSE
+              )
+            )
+            nc_pop <- if (ps_method == "matching") {
+              CohortMethod::matchOnPs(
+                population    = nc_ps,
+                matchOnPsArgs = CohortMethod::createMatchOnPsArgs(
+                  caliper  = as.numeric(ps_spec$matching$caliper %||% 0.2),
+                  maxRatio = as.integer(ps_spec$matching$ratio %||% 1)
+                )
+              )
+            } else {
+              CohortMethod::stratifyByPs(
+                population       = nc_ps,
+                stratifyByPsArgs = CohortMethod::createStratifyByPsArgs(
+                  numberOfStrata = as.integer(ps_spec$stratification$num_strata %||% ps_spec$stratification$numStrata %||% ps_spec$stratification$strata %||% 5)
+                )
+              )
+            }
+          }
           nc_fitArgs <- CohortMethod::createFitOutcomeModelArgs(
             modelType  = model_type,
-            stratified = FALSE
+            stratified = ps_enabled
           )
           nc_model <- CohortMethod::fitOutcomeModel(
             population       = nc_pop,
+            cohortMethodData = cmData,
             fitOutcomeModelArgs = nc_fitArgs
           )
           nc_lr <- tryCatch(coef(nc_model), error = function(e) NA_real_)

@@ -148,8 +148,16 @@ export function EstimationDesigner({
       value: "stratification" as const,
       label: t("analyses.auto.pSStratification_d30504"),
     },
-    { value: "iptw" as const, label: "IPTW" },
+    // Not implemented: it used to trim the score tails and fit an unweighted
+    // model. Kept visible so analyses saved with it show what they asked for.
+    {
+      value: "iptw" as const,
+      label: t("analyses.auto.iPTWNotAvailable_4d1c7a"),
+      disabled: true,
+    },
   ];
+  const usesUnsupportedPsMethod =
+    design.propensityScore.enabled && design.propensityScore.method === "iptw";
 
   const cohortFallback = (cohortId: number) =>
     t("analyses.auto.cohortNumber_6a7a5a", { id: cohortId });
@@ -484,9 +492,20 @@ export function EstimationDesigner({
                 )}
               >
                 {psMethodOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  <option
+                    key={opt.value}
+                    value={opt.value}
+                    disabled={"disabled" in opt && opt.disabled}
+                  >
+                    {opt.label}
+                  </option>
                 ))}
               </select>
+              {usesUnsupportedPsMethod && (
+                <p role="alert" className="mt-1 text-xs text-warning">
+                  {t("analyses.auto.iPTWNotImplementedWarning_9b2e51")}
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs font-medium text-text-muted mb-1">
