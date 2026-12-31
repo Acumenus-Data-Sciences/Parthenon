@@ -439,7 +439,6 @@ class StudyDesignController extends Controller
     public function updateVersion(Request $request, Study $study, StudyDesignSession $session, StudyDesignVersion $version): JsonResponse
     {
         $this->authorizeVersion($study, $session, $version);
-        $this->guardUnlocked($version);
 
         $validated = $request->validate([
             'intent_json' => ['nullable', 'array'],
@@ -448,29 +447,34 @@ class StudyDesignController extends Controller
             'status' => ['nullable', Rule::in(['draft', 'review_ready'])],
         ]);
 
-        $version->update($validated);
+        return DB::transaction(function () use ($session, $version, $validated): JsonResponse {
+            $current = $this->unlockedVersionForUpdate($session, $version);
+            $current->update($validated);
 
-        return response()->json(['data' => $version->fresh()]);
+            return response()->json(['data' => $current->fresh()]);
+        });
     }
 
     public function acceptVersion(Request $request, Study $study, StudyDesignSession $session, StudyDesignVersion $version): JsonResponse
     {
         $this->authorizeVersion($study, $session, $version);
-        $this->guardUnlocked($version);
 
-        $intent = $version->intent_json ?? [];
-        if (empty($intent['research_question'])) {
-            return response()->json(['message' => 'A research question is required before accepting the design intent.'], 422);
-        }
+        return DB::transaction(function () use ($request, $session, $version): JsonResponse {
+            $current = $this->unlockedVersionForUpdate($session, $version);
+            $intent = $current->intent_json ?? [];
+            if (empty($intent['research_question'])) {
+                return response()->json(['message' => 'A research question is required before accepting the design intent.'], 422);
+            }
 
-        $version->update([
-            'status' => 'accepted',
-            'accepted_by' => $request->user()->id,
-            'accepted_at' => now(),
-        ]);
-        $session->update(['active_version_id' => $version->id]);
+            $current->update([
+                'status' => 'accepted',
+                'accepted_by' => $request->user()->id,
+                'accepted_at' => now(),
+            ]);
+            $session->update(['active_version_id' => $current->id]);
 
-        return response()->json(['data' => $version->fresh()]);
+            return response()->json(['data' => $current->fresh()]);
+        });
     }
 
     public function reviewAsset(Request $request, Study $study, StudyDesignSession $session, StudyDesignAsset $asset): JsonResponse
@@ -753,11 +757,23 @@ class StudyDesignController extends Controller
     public function lockVersion(LockStudyDesignVersionRequest $request, Study $study, StudyDesignSession $session, StudyDesignVersion $version): JsonResponse
     {
         $this->authorizeVersion($study, $session, $version);
-        $this->guardUnlocked($version);
 
+        return DB::transaction(function () use ($request, $study, $session, $version): JsonResponse {
+            $current = $this->unlockedVersionForUpdate($session, $version);
+
+            return $this->freezeVersion($request, $study, $session, $current);
+        });
+    }
+
+    private function freezeVersion(LockStudyDesignVersionRequest $request, Study $study, StudyDesignSession $session, StudyDesignVersion $version): JsonResponse
+    {
         $readiness = $this->lockService->readiness($study, $session, $version);
         if (! $readiness['ready']) {
-            return response()->json(['message' => 'Design package is not ready to lock.', 'data' => $readiness], 422);
+            return response()->json([
+                'message' => 'Design package is not ready to lock.',
+                'data' => $readiness,
+                'errors' => $readiness['execution_contract_errors'],
+            ], 422);
         }
 
         // Optimistic concurrency control: if the client supplied an
@@ -887,6 +903,15 @@ class StudyDesignController extends Controller
     {
         $this->authorizeSession($study, $session);
         abort_if((int) $asset->session_id !== (int) $session->id, 404);
+    }
+
+    /** Serialize edits, acceptance and locking on the stored version, not a stale route binding. */
+    private function unlockedVersionForUpdate(StudyDesignSession $session, StudyDesignVersion $version): StudyDesignVersion
+    {
+        $current = StudyDesignVersion::query()->where('session_id', $session->id)->lockForUpdate()->findOrFail($version->id);
+        $this->guardUnlocked($current);
+
+        return $current;
     }
 
     private function guardUnlocked(?StudyDesignVersion $version): void

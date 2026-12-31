@@ -8,9 +8,12 @@ use App\Models\App\StudyArtifact;
 use App\Models\App\StudyDesignAsset;
 use App\Models\App\StudyDesignSession;
 use App\Models\App\StudyDesignVersion;
+use Illuminate\Validation\ValidationException;
 
 class StudyDesignReadinessService
 {
+    public function __construct(private readonly StudyExecutionContract $contracts) {}
+
     /**
      * @return array{ready:bool,ready_for_feasibility:bool,cohort_asset_count:int,materialized_verified_count:int,blocked_count:int}
      */
@@ -38,7 +41,7 @@ class StudyDesignReadinessService
      */
     public function lockReadiness(Study $study, StudyDesignSession $session, StudyDesignVersion $version): array
     {
-        $assets = $session->assets()->where('version_id', $version->id)->get();
+        $assets = StudyDesignAsset::query()->where('session_id', $session->id)->where('version_id', $version->id)->get();
         $cohortReadiness = $this->cohortReadiness($session, $version);
         $acceptedRecommendations = $assets->filter(fn (StudyDesignAsset $asset) => in_array($asset->asset_type, ['phenotype_recommendation', 'local_cohort', 'local_concept_set'], true)
             && $this->assetStatus($asset) === 'accepted')->count();
@@ -72,6 +75,19 @@ class StudyDesignReadinessService
             $blocking[] = 'At least one verified materialized analysis plan is required.';
         }
 
+        $contractErrors = [];
+        $locked = $version->locked_at !== null || $version->status === 'locked';
+        if (! $locked) {
+            try {
+                $this->contracts->prepare($study, $version, $assets);
+            } catch (ValidationException $e) {
+                $contractErrors = $e->errors();
+                foreach ($contractErrors as $messages) {
+                    $blocking[] = $messages[0];
+                }
+            }
+        }
+
         $artifact = null;
         $artifactId = $version->provenance_json['package_artifact_id'] ?? null;
         if ($artifactId) {
@@ -103,6 +119,8 @@ class StudyDesignReadinessService
             'ready' => $ready,
             'status' => $version->status === 'locked' ? 'locked' : ($ready ? 'ready' : 'blocked'),
             'can_lock' => $ready && $version->status !== 'locked',
+            'execution_contract_errors' => $contractErrors,
+            'execution_contract_sha256' => $locked ? ($version->provenance_json['execution_contract_sha256'] ?? null) : null,
             'locked' => $version->status === 'locked',
             'blocking_reasons' => $blocking,
             'blockers' => $structuredBlockers,
