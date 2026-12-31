@@ -9,6 +9,8 @@ use App\Enums\GateStage;
 use App\Enums\GateStatus;
 use App\Models\App\StudyRun;
 use App\Models\App\StudyRunItem;
+use App\Services\Studies\Runs\RunEstimationEvidence;
+use App\Services\Studies\Runs\RunEvidenceMismatch;
 use App\Services\StudyDesign\StudyExecutionContract;
 use Illuminate\Validation\ValidationException;
 
@@ -22,6 +24,7 @@ final readonly class RunGateEvidence
     public function __construct(
         private StudyExecutionContract $contracts,
         private TenantResolverInterface $tenants,
+        private RunEstimationEvidence $estimates,
     ) {}
 
     public function assertTenant(StudyRun $run): void
@@ -61,6 +64,10 @@ final readonly class RunGateEvidence
             default => [],
         };
         $metrics = [];
+        if (($manifest['local_version'] ?? null) === 1 && $key->scope === 'local' && $key->key === 'default'
+            && in_array($key->stage, [GateStage::StudyDiagnostics, GateStage::EstimationCalibration], true)) {
+            return $this->summary($run, $key->stage, $contract, $thresholds, $references);
+        }
         if ($key->stage === GateStage::Phenotype) {
             foreach (['phenotype_digest', 'compiled_sql_digest'] as $field) {
                 $this->requireEvidence($this->isDigest($manifest[$field] ?? null));
@@ -125,7 +132,71 @@ final readonly class RunGateEvidence
             && ($item->expected_input_json['run_input_digest'] ?? null) === $run->input_digest
         );
 
+        if (($run->manifest_json['local_version'] ?? null) === 1 && $key->stage === GateStage::StudyDiagnostics) {
+            try {
+                $this->estimates->verifyExecution($item);
+            } catch (RunEvidenceMismatch) {
+                throw ValidationException::withMessages(['evidence' => 'The reserved execution no longer matches the recorded gate.']);
+            }
+        }
+
         return $item;
+    }
+
+    /**
+     * Derive the stage summary from every declared contrast, including failures.
+     * A failed secondary stays blinded. Every S5-eligible contrast needs S6.
+     *
+     * @param  array<string, mixed>  $contract
+     * @param  array<string, mixed>  $thresholds
+     * @param  array<string, mixed>  $references
+     * @return array{status: GateStatus, metrics: array<string, mixed>, thresholds: array<string, mixed>, references: array<string, mixed>}
+     */
+    private function summary(StudyRun $run, GateStage $stage, array $contract, array $thresholds, array $references): array
+    {
+        $calibrating = $stage === GateStage::EstimationCalibration;
+        $primary = $contract['primary_contrast_key'];
+        $ids = $passed = $failed = $excluded = [];
+        foreach ($contract['contrasts'] as $contrast) {
+            $name = $contrast['key'];
+            $key = 'contrast:'.$contrast['study_analysis_id'];
+            if ($calibrating) {
+                $s5 = new RunGateKey(GateStage::StudyDiagnostics, $key);
+                $prior = $s5->history($run)->first();
+                $this->requireEvidence($prior !== null && $prior->decision === 'auto');
+                if ($prior->status === GateStatus::Failed) {
+                    $this->requireEvidence($name !== $primary);
+                    $excluded[$name] = $prior->id;
+
+                    continue;
+                }
+                $this->passedGateId($run, $s5);
+            }
+            $detail = new RunGateKey($stage, $key);
+            $item = $this->completedItem($run, $detail);
+            $gate = $detail->history($run)->first();
+            $this->requireEvidence($gate !== null && $gate->decision === 'auto'
+                && in_array($gate->status, [GateStatus::Passed, GateStatus::Failed], true)
+                && ($gate->evidence_json['input_digest'] ?? null) === $run->input_digest
+                && ($gate->evidence_json['item_id'] ?? null) === $item->id
+                && ($gate->evidence_json['result_digest'] ?? null) === $item->result_digest);
+            $ids[$name] = $gate->id;
+            if ($gate->status === GateStatus::Passed) {
+                $passed[] = $name;
+            } else {
+                $failed[] = $name;
+            }
+        }
+        $this->requireEvidence(isset($ids[$primary]) && $run->items()->where('stage', $stage->value)->count() === count($ids));
+        $clears = in_array($primary, $passed, true) && (! $calibrating || $failed === []);
+        $blinded = $clears ? ($calibrating ? array_keys($excluded) : $failed) : array_column($contract['contrasts'], 'key');
+
+        return [
+            'status' => $clears ? GateStatus::Passed : GateStatus::Failed,
+            'metrics' => ['primary_contrast_key' => $primary, 'passed' => $passed, 'failed' => $failed, 'blinded' => $blinded],
+            'thresholds' => $thresholds,
+            'references' => $references + ['contrast_gate_ids' => $ids, 'excluded_s5_gate_ids' => $excluded],
+        ];
     }
 
     /**
@@ -173,7 +244,13 @@ final readonly class RunGateEvidence
         if ($key->stage === GateStage::StudyDiagnostics) {
             $this->requireEvidence($key->scope === 'site' ? $item->study_execution_id !== null : $item->analysis_execution_id !== null);
 
-            return array_intersect_key($result, array_flip(['ps_auc', 'max_smd_after', 'equipoise']));
+            $metrics = array_intersect_key($result, array_flip(['ps_auc', 'max_smd_after', 'equipoise']));
+            if (($run->manifest_json['local_version'] ?? null) === 1) {
+                $metrics['outcome_diagnostics'] = $result['outcome_diagnostics'];
+                $metrics['informative_negative_controls'] = $result['informative_negative_controls'];
+            }
+
+            return $metrics;
         }
 
         $s5 = new RunGateKey(GateStage::StudyDiagnostics, $key->key, $key->scope, $key->siteId);
@@ -189,6 +266,11 @@ final readonly class RunGateEvidence
     /** @param array<string, mixed> $contract */
     private function requireCalibration(StudyRun $run, array $contract, mixed $pinned): void
     {
+        if (($run->manifest_json['local_version'] ?? null) === 1) {
+            $summary = (new RunGateKey(GateStage::EstimationCalibration))->history($run)->first();
+            $this->requireEvidence($summary?->status === GateStatus::Passed && $summary->decision === 'auto'
+                && ($summary->evidence_json['input_digest'] ?? null) === $run->input_digest);
+        }
         $primary = array_column($contract['contrasts'], 'study_analysis_id', 'key')[$contract['primary_contrast_key']];
         $sites = $contract['required_site_ids'] ?: [null];
         $this->requireEvidence(is_array($pinned) && array_is_list($pinned) && count($pinned) === count($sites));
