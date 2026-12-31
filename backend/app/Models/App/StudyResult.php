@@ -12,6 +12,14 @@ class StudyResult extends Model
         'execution_id',
         'analysis_execution_id',
         'study_id',
+        'study_design_version_id',
+        'study_run_id',
+        'study_run_item_id',
+        'scope',
+        'revision',
+        'contrast_key',
+        'outcome_key',
+        'result_digest',
         'study_analysis_id',
         'site_id',
         'result_type',
@@ -30,6 +38,18 @@ class StudyResult extends Model
         'is_publishable' => 'boolean',
         'reviewed_at' => 'datetime',
     ];
+
+    /** @return BelongsTo<StudyRun, $this> */
+    public function run(): BelongsTo
+    {
+        return $this->belongsTo(StudyRun::class, 'study_run_id');
+    }
+
+    /** @return BelongsTo<StudyRunItem, $this> */
+    public function runItem(): BelongsTo
+    {
+        return $this->belongsTo(StudyRunItem::class, 'study_run_item_id');
+    }
 
     /**
      * @return BelongsTo<StudyExecution, $this>
