@@ -238,7 +238,7 @@ final class StudyExecutionContract
 
     /**
      * @param  list<int>  $requiredIds
-     * @return list<array{site_id: int, source_id: int}>
+     * @return list<array{site_id: int, source_id: int, status: string}>
      */
     private function bindSites(Study $study, array $requiredIds): array
     {
@@ -249,7 +249,10 @@ final class StudyExecutionContract
 
         $bindings = [];
         foreach ($sites as $site) {
-            $bindings[] = ['site_id' => $site->id, 'source_id' => $site->source_id];
+            if (in_array($site->status, ['withdrawn', 'declined'], true)) {
+                throw ValidationException::withMessages([self::FIELD.'.required_site_ids' => 'A withdrawn or declined site cannot be required for this design.']);
+            }
+            $bindings[] = ['site_id' => $site->id, 'source_id' => $site->source_id, 'status' => $site->status];
         }
 
         return $bindings;

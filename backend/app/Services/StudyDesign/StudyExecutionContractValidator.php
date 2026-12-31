@@ -23,6 +23,15 @@ final class StudyExecutionContractValidator
 
     private const S6 = ['min_informative_negative_controls' => 25];
 
+    // Provisional limits for study-specific overrides pending the owner's bounds.
+    private const PS_AUC_EXCLUSIVE_CEILING = 1.0;
+
+    private const EQUIPOISE_EXCLUSIVE_FLOOR = 0.0;
+
+    private const MAX_ADJUSTED_SMD = 0.20;
+
+    private const MIN_RATIONALE_LENGTH = 10;
+
     /** @return array<string, mixed> */
     public function validate(mixed $contract): array
     {
@@ -42,6 +51,13 @@ final class StudyExecutionContractValidator
                 $fail('Use a finite number.');
             }
         };
+
+        foreach (['s5', 's6'] as $stage) {
+            if (is_string($contract[$stage]['rationale'] ?? null)) {
+                $contract[$stage]['rationale'] = trim($contract[$stage]['rationale']);
+            }
+        }
+        $rationale = 'sometimes|required|string|min:'.self::MIN_RATIONALE_LENGTH;
 
         Validator::make(['normalized_spec_json' => ['validation_plan' => ['execution_contract' => $contract]]], [
             $field => 'array:version,primaries_reviewed,primary_contrast_key,primary_outcome_key,contrasts,outcomes,secondary_hypotheses,s5,s6,site_mode,required_site_ids,cross_site_rule',
@@ -74,17 +90,17 @@ final class StudyExecutionContractValidator
             "$field.required_site_ids.*" => $id,
             "$field.cross_site_rule" => 'required|string|in:all_required_sites',
             "$field.s5" => 'sometimes|array:max_ps_auc,max_smd_after,min_equipoise,rationale',
-            "$field.s5.max_ps_auc" => ['bail', 'sometimes', $limit, 'numeric', 'gt:0', 'max:1'],
-            "$field.s5.max_smd_after" => ['bail', 'sometimes', $limit, 'numeric', 'gt:0'],
-            "$field.s5.min_equipoise" => ['bail', 'sometimes', $limit, 'numeric', 'between:0,1'],
-            "$field.s5.rationale" => 'sometimes|required|string',
+            "$field.s5.max_ps_auc" => ['bail', 'sometimes', $limit, 'numeric', 'gt:0', 'lt:'.self::PS_AUC_EXCLUSIVE_CEILING],
+            "$field.s5.max_smd_after" => ['bail', 'sometimes', $limit, 'numeric', 'gt:0', 'max:'.self::MAX_ADJUSTED_SMD],
+            "$field.s5.min_equipoise" => ['bail', 'sometimes', $limit, 'numeric', 'gt:'.self::EQUIPOISE_EXCLUSIVE_FLOOR, 'max:1'],
+            "$field.s5.rationale" => $rationale,
             "$field.s6" => 'sometimes|array:min_informative_negative_controls,rationale',
             "$field.s6.min_informative_negative_controls" => ['sometimes', 'integer', 'min:1', static function (string $name, mixed $value, \Closure $fail): void {
                 if (! is_int($value)) {
                     $fail('Use an integer minimum.');
                 }
             }],
-            "$field.s6.rationale" => 'sometimes|required|string',
+            "$field.s6.rationale" => $rationale,
         ])->validate();
 
         $errors = [];
@@ -102,7 +118,7 @@ final class StudyExecutionContractValidator
         foreach (['s5' => self::S5, 's6' => self::S6] as $stage => $defaults) {
             $contract[$stage] = ($contract[$stage] ?? []) + $defaults;
             foreach ($defaults as $setting => $default) {
-                if ($contract[$stage][$setting] != $default && trim($contract[$stage]['rationale'] ?? '') === '') {
+                if ($contract[$stage][$setting] != $default && ! isset($contract[$stage]['rationale'])) {
                     $errors["$field.$stage.rationale"] = 'Explain the change to the default thresholds at design lock.';
                 }
             }

@@ -119,7 +119,7 @@ class StudyDesignReadinessService
             'ready' => $ready,
             'status' => $version->status === 'locked' ? 'locked' : ($ready ? 'ready' : 'blocked'),
             'can_lock' => $ready && $version->status !== 'locked',
-            'execution_contract_errors' => $contractErrors,
+            'execution_contract_errors' => (object) $contractErrors,
             'execution_contract_sha256' => $locked ? ($version->provenance_json['execution_contract_sha256'] ?? null) : null,
             'locked' => $version->status === 'locked',
             'blocking_reasons' => $blocking,

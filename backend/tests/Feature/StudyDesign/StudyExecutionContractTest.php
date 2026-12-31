@@ -199,6 +199,42 @@ it('rejects a foreign required site before locking and a remapped site after loc
         ->toThrow(ValidationException::class, 'The analysis, cohort or site bindings have changed.');
 });
 
+it('rejects a required site that declined or withdrew before or after lock', function (string $status) {
+    $site = StudySite::create([
+        'study_id' => $this->study->id, 'source_id' => Source::factory()->create()->id, 'status' => $status,
+    ]);
+    saveExecutionPlan($this, array_replace($this->draft, ['site_mode' => 'federated', 'required_site_ids' => [$site->id]]));
+    $this->postJson($this->url.'/lock')->assertUnprocessable()
+        ->assertJsonValidationErrors([StudyExecutionContractValidator::FIELD.'.required_site_ids']);
+    $site->update(['status' => 'approved']);
+    $this->postJson($this->url.'/lock')->assertOk();
+    $contract = $this->contracts->requireForRun($this->study, $this->version);
+    expect($contract['bindings']['sites'][0]['status'])->toBe('approved');
+    $site->update(['status' => $status]);
+    expect(fn () => $this->contracts->requireForRun($this->study, $this->version))
+        ->toThrow(ValidationException::class, 'A withdrawn or declined site cannot be required for this design.');
+    $site->update(['status' => 'irb_pending']);
+    expect(fn () => $this->contracts->requireForRun($this->study, $this->version))
+        ->toThrow(ValidationException::class, 'The analysis, cohort or site bindings have changed.');
+})->with(['withdrawn', 'declined']);
+
+it('rejects client-supplied bindings on an unlocked draft', function () {
+    saveExecutionPlan($this, $this->draft + ['bindings' => ['study_id' => $this->study->id]]);
+    $response = $this->postJson($this->url.'/lock')->assertUnprocessable()
+        ->assertJsonValidationErrors([StudyExecutionContractValidator::FIELD]);
+    expect(json_decode($response->getContent())->errors)->toBeObject()
+        ->and($this->version->fresh()->locked_at)->toBeNull();
+});
+
+it('returns empty objects for non-contract blockers on both readiness and lock', function () {
+    saveExecutionPlan($this, $this->draft);
+    $this->version->assets()->where('asset_type', 'feasibility_result')->update(['verification_status' => 'blocked']);
+    $readiness = $this->getJson($this->url.'/lock-readiness')->assertOk()->assertJsonPath('data.can_lock', false);
+    $lock = $this->postJson($this->url.'/lock')->assertUnprocessable();
+    expect(json_decode($readiness->getContent())->data->execution_contract_errors)->toEqual(new stdClass)
+        ->and(json_decode($lock->getContent())->errors)->toEqual(new stdClass);
+});
+
 it('rejects unverified, mismatched or drifted cohort and analysis bindings', function (string $change) {
     $outcome = $this->draft['outcomes'][1]['cohort_definition_id'];
     $asset = $this->version->assets()->where('asset_type', 'imported_study_cohort')->where('materialized_id', $outcome)->firstOrFail();

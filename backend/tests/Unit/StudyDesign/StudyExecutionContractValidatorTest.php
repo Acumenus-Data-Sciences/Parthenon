@@ -60,6 +60,13 @@ it('accepts documented overrides and explicitly enumerated sites', function () {
         ->and($contract['required_site_ids'])->toBe([21, 42]);
 });
 
+it('accepts the inclusive SMD ceiling with a ten-character explanation', function () {
+    $draft = $this->contract;
+    $draft['s5'] = ['max_smd_after' => 0.20, 'rationale' => '  Study rule  '];
+    $contract = $this->validator->validate($draft);
+    expect($contract['s5']['max_smd_after'])->toBe(0.20)->and($contract['s5']['rationale'])->toBe('Study rule');
+});
+
 it('identifies the exact invalid contract field', function (string $path, mixed $value, string $error) {
     $draft = $this->contract;
     data_set($draft, $path, $value);
@@ -96,6 +103,11 @@ it('identifies the exact invalid contract field', function (string $path, mixed 
     'undocumented limit' => ['s5.max_smd_after', 0.05, 's5.rationale'],
     'undocumented minimum' => ['s6.min_informative_negative_controls', 10, 's6.rationale'],
     'blank rationale' => ['s5', ['min_equipoise' => 0.4, 'rationale' => '  '], 's5.rationale'],
+    'padded short rationale' => ['s5', ['min_equipoise' => 0.4, 'rationale' => '     x     '], 's5.rationale'],
+    'short rationale' => ['s6', ['min_informative_negative_controls' => 5, 'rationale' => '123456789'], 's6.rationale'],
+    'disabled separation limit' => ['s5', ['max_ps_auc' => 1, 'rationale' => 'Synthetic design'], 's5.max_ps_auc'],
+    'disabled equipoise limit' => ['s5', ['min_equipoise' => 0, 'rationale' => 'Synthetic design'], 's5.min_equipoise'],
+    'SMD beyond provisional ceiling' => ['s5', ['max_smd_after' => 0.2001, 'rationale' => 'Synthetic design'], 's5.max_smd_after'],
     'excessive AUC' => ['s5.max_ps_auc', 1.01, 's5.max_ps_auc'],
     'zero balance limit' => ['s5.max_smd_after', 0, 's5.max_smd_after'],
     'negative equipoise' => ['s5.min_equipoise', -0.01, 's5.min_equipoise'],
