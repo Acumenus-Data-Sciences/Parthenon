@@ -127,7 +127,7 @@ S is under a day, M is one to three days, L is a week or more.
   `acumenus-app-stacks.service`, reconcile queued and in-flight jobs before
   unpausing workers, and confirm `/api/health` is 200 and Horizon is
   processing. Needs owner approval (D1): the fix truncates the damaged AOF
-  tail. [S] — Verified 2026-12-31: [M0.1 evidence record](docs/lineage/operations/2026-12-31-m0-1-production-redis-recovery.md).
+  tail. [S] — Verified 2026-12-31: [M0.1 evidence record](../../operations/2026-12-31-m0-1-production-redis-recovery.md).
 - [ ] **0.2 Make boot safe.** Decide the restart policy (D2) and commit it;
   make Redis start after an unclean shutdown without manual repair (it also
   happened in July); add an
@@ -390,4 +390,4 @@ M5.3 before GA sign-off.
 
 | Item | Closed | Evidence record | Verification summary |
 |---|---|---|---|
-| M0.1 | 2026-12-31 | [2026-12-31-m0-1-production-redis-recovery.md](docs/lineage/operations/2026-12-31-m0-1-production-redis-recovery.md) | `codex:b20e65b3` archived Redis volume (SHA-256 verified), truncated 2,956 trailing NUL bytes, restarted via `acumenus-app-stacks.service`, verified 7 Horizon supervisors; `antigravity:9bf188ae` independently verified HTTP 200 on `/api/health` (`status: ok`, all services + 10 Solr cores ok), `/` and `/login`. |
+| M0.1 | 2026-12-31 | [2026-12-31-m0-1-production-redis-recovery.md](../../operations/2026-12-31-m0-1-production-redis-recovery.md) | `codex:b20e65b3` archived Redis volume (SHA-256 verified), truncated 2,956 trailing NUL bytes, restarted via `acumenus-app-stacks.service`, verified 7 Horizon supervisors; `antigravity:9bf188ae` independently verified HTTP 200 on `/api/health` (`status: ok`, all services + 10 Solr cores ok), `/` and `/login`. |
