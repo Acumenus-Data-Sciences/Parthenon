@@ -3,8 +3,16 @@
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['vocabulary.view'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 beforeEach(function () {
     // Seed minimal vocab data if the concept table is empty (CI environment).
@@ -38,7 +46,7 @@ it('requires authentication for vocabulary search', function () {
 });
 
 it('validates search query parameter', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['vocabulary.view']);
 
     $this->actingAs($user)
         ->getJson('/api/v1/vocabulary/search')
@@ -46,7 +54,7 @@ it('validates search query parameter', function () {
 });
 
 it('validates minimum query length', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['vocabulary.view']);
 
     $this->actingAs($user)
         ->getJson('/api/v1/vocabulary/search?q=a')
@@ -54,7 +62,7 @@ it('validates minimum query length', function () {
 });
 
 it('searches concepts by name', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['vocabulary.view']);
 
     $response = $this->actingAs($user)
         ->getJson('/api/v1/vocabulary/search?q=diabetes')
@@ -71,7 +79,7 @@ it('searches concepts by name', function () {
 });
 
 it('filters concepts by domain', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['vocabulary.view']);
 
     $response = $this->actingAs($user)
         ->getJson('/api/v1/vocabulary/search?q=diabetes&domain=Condition')
@@ -83,7 +91,7 @@ it('filters concepts by domain', function () {
 });
 
 it('returns single concept with details', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['vocabulary.view']);
 
     $this->actingAs($user)
         ->getJson('/api/v1/vocabulary/concepts/201826')
@@ -93,7 +101,7 @@ it('returns single concept with details', function () {
 });
 
 it('returns 404 for non-existent concept', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['vocabulary.view']);
 
     $this->actingAs($user)
         ->getJson('/api/v1/vocabulary/concepts/999999999')

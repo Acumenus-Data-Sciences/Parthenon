@@ -2,8 +2,16 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['sources.view', 'sources.create', 'sources.edit', 'sources.delete'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 it('requires authentication to list sources', function () {
     $this->getJson('/api/v1/sources')
@@ -11,7 +19,7 @@ it('requires authentication to list sources', function () {
 });
 
 it('creates a source with daimons', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['sources.view', 'sources.create', 'sources.edit', 'sources.delete']);
 
     $response = $this->actingAs($user)
         ->postJson('/api/v1/sources', [
@@ -35,7 +43,7 @@ it('creates a source with daimons', function () {
 });
 
 it('validates unique source key', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['sources.view', 'sources.create', 'sources.edit', 'sources.delete']);
 
     // Create first source
     $this->actingAs($user)
@@ -59,7 +67,7 @@ it('validates unique source key', function () {
 });
 
 it('validates daimon type values', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['sources.view', 'sources.create', 'sources.edit', 'sources.delete']);
 
     $this->actingAs($user)
         ->postJson('/api/v1/sources', [
@@ -75,7 +83,7 @@ it('validates daimon type values', function () {
 });
 
 it('lists sources', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['sources.view', 'sources.create', 'sources.edit', 'sources.delete']);
 
     $this->actingAs($user)
         ->postJson('/api/v1/sources', [
@@ -94,7 +102,7 @@ it('lists sources', function () {
 });
 
 it('deletes a source', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['sources.view', 'sources.create', 'sources.edit', 'sources.delete']);
 
     $response = $this->actingAs($user)
         ->postJson('/api/v1/sources', [

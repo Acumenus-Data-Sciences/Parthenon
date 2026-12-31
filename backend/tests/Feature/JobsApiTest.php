@@ -14,12 +14,20 @@ use App\Models\Results\AchillesHeelRun;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Queue;
+use Spatie\Permission\Models\Permission;
 
 uses(DatabaseTransactions::class);
 
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['jobs.view', 'jobs.cancel'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
+
 it('lists analysis execution jobs for the authenticated user', function () {
-    $user = User::factory()->create();
-    $otherUser = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['jobs.view', 'jobs.cancel']);
+    $otherUser = User::factory()->create()->givePermissionTo(['jobs.view', 'jobs.cancel']);
 
     $source = Source::factory()->create(['source_name' => 'Acumenus CDM']);
     $characterization = Characterization::factory()->create([
@@ -57,7 +65,7 @@ it('lists analysis execution jobs for the authenticated user', function () {
 });
 
 it('shows a single failed analysis job with log output and supported actions', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['jobs.view', 'jobs.cancel']);
     $source = Source::factory()->create();
     $characterization = Characterization::factory()->create([
         'author_id' => $user->id,
@@ -88,7 +96,7 @@ it('shows a single failed analysis job with log output and supported actions', f
 });
 
 it('normalizes poseidon success jobs to completed', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['jobs.view', 'jobs.cancel']);
     $source = Source::factory()->create(['source_name' => 'Poseidon Source']);
 
     PoseidonRun::create([
@@ -111,7 +119,7 @@ it('normalizes poseidon success jobs to completed', function () {
 });
 
 it('filters fhir sync running jobs across all raw running statuses', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['jobs.view', 'jobs.cancel']);
     $source = Source::factory()->create();
 
     $connection = FhirConnection::create([
@@ -155,7 +163,7 @@ it('filters fhir sync running jobs across all raw running statuses', function ()
 it('retries failed ingestion jobs through the unified jobs endpoint', function () {
     Queue::fake();
 
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['jobs.view', 'jobs.cancel']);
     $source = Source::factory()->create(['source_name' => 'Retry Source']);
 
     $job = IngestionJob::create([
@@ -184,7 +192,7 @@ it('retries failed ingestion jobs through the unified jobs endpoint', function (
 });
 
 it('lists heel runs even when there are no stored violation rows', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['jobs.view', 'jobs.cancel']);
     $source = Source::factory()->create(['source_name' => 'Heel Source']);
 
     $run = AchillesHeelRun::create([
@@ -211,7 +219,7 @@ it('lists heel runs even when there are no stored violation rows', function () {
 });
 
 it('paginates the merged jobs list beyond the first 50 rows', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['jobs.view', 'jobs.cancel']);
     $source = Source::factory()->create();
     $characterization = Characterization::factory()->create([
         'author_id' => $user->id,

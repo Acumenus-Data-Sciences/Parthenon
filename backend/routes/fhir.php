@@ -12,8 +12,8 @@ Route::middleware(['auth:sanctum', 'throttle:fhir'])->prefix('fhir')->group(func
         'MedicationStatement', 'Procedure', 'Immunization', 'AllergyIntolerance'];
 
     foreach ($resourceTypes as $type) {
-        Route::get($type, [FhirR4Controller::class, 'search'])->defaults('type', $type);
-        Route::get("{$type}/{id}", [FhirR4Controller::class, 'read'])->defaults('type', $type);
+        Route::get($type, [FhirR4Controller::class, 'search'])->middleware('permission:profiles.view')->defaults('type', $type);
+        Route::get("{$type}/{id}", [FhirR4Controller::class, 'read'])->middleware('permission:profiles.view')->defaults('type', $type);
     }
 
     // Bulk export writes PHI to disk for download, so it needs its own
