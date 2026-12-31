@@ -19,7 +19,24 @@ source("/app/R/results.R")
 # calibration = null even when negative controls are present.
 source("/app/R/calibration.R")
 
+# The display summary ranks 50 rows by *before* imbalance. It cannot supply
+# the full adjusted maximum. Never substitute zero for a missing column.
+run_outcome_diagnostics <- function(oid, auc, equipoise, balance) {
+    df <- as.data.frame(balance)
+    smd <- df$afterMatchingStdDiff %||% df$stdDiffAfter
+    if (!is.numeric(smd) || !length(smd) || any(!is.finite(smd))) {
+      stop("Incomplete adjusted balance for study outcome")
+    }
+    list(outcome_id = oid, ps_auc = unname(auc), equipoise = unname(equipoise),
+         max_smd_after = max(abs(smd)))
+}
+
 run_estimation_pipeline <- function(spec, connectionDetails, logger) {
+    study <- spec$study_run
+    reserved <- !is.null(study)
+    minimum <- run_calibration_minimum(study)
+    diagnostics <- list()
+    value <- function(x, digits) if (reserved) unname(x) else round(x, digits)
 
     # ── Step 1: Establish database connection ──────────────────
     logger$info("Connecting to CDM database")
@@ -148,11 +165,11 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
           createPsArgs     = psArgs
         )
 
-        # Capture PS diagnostics (only once, from first outcome)
-        if (is.na(ps_auc)) {
+        # Study populations may differ by outcome.
+        if (reserved || is.na(ps_auc)) {
           ps_auc <- tryCatch(CohortMethod::computePsAuc(ps), error = function(e) NA_real_)
           equipoise_val <- tryCatch(CohortMethod::computeEquipoise(ps), error = function(e) NA_real_)
-          ps_dist_data  <- extract_ps_distribution(ps)
+          if (!reserved) ps_dist_data <- extract_ps_distribution(ps)
         }
 
         # Apply PS adjustment
@@ -168,7 +185,8 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
             matchOnPsArgs  = matchArgs
           )
         } else if (ps_method == "stratification") {
-          n_strata <- as.integer(ps_spec$stratification$num_strata %||% ps_spec$stratification$numStrata %||% 5)
+          n_strata <- as.integer(ps_spec$stratification$num_strata %||% ps_spec$stratification$numStrata %||%
+                                 (if (reserved) ps_spec$stratification$strata) %||% 5)
           stratArgs <- CohortMethod::createStratifyByPsArgs(
             numberOfStrata = n_strata
           )
@@ -188,8 +206,7 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
           )
         }
 
-        # Covariate balance (first outcome only)
-        if (is.null(balance_all)) {
+        if (reserved || is.null(balance_all)) {
           logger$info("Computing covariate balance")
           balance_all <- tryCatch(
             CohortMethod::computeCovariateBalance(
@@ -198,16 +215,20 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
             ),
             error = function(e) { logger$warn(paste("Balance failed:", e$message)); NULL }
           )
+          if (reserved) {
+            diagnostics[[length(diagnostics) + 1]] <- run_outcome_diagnostics(
+              oid, ps_auc, equipoise_val, balance_all)
+          }
         }
       }
 
       # ── KM data (first outcome only) ─────────────────────
-      if (is.null(km_data)) {
+      if (!reserved && is.null(km_data)) {
         km_data <- extract_km_data(adjusted_pop)
       }
 
       # ── Attrition ─────────────────────────────────────────
-      if (length(attrition_data) == 0) {
+      if (!reserved && length(attrition_data) == 0) {
         attrition_data <- extract_attrition(adjusted_pop)
       }
 
@@ -261,8 +282,8 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
         p_value           = round(p_val, 6),
         target_outcomes   = as.integer(target_events),
         comparator_outcomes = as.integer(comp_events),
-        log_hr            = round(log_rr, 4),
-        se_log_hr         = round(se_log_rr %||% NA_real_, 4)
+        log_hr            = value(log_rr, 4),
+        se_log_hr         = value(se_log_rr %||% NA_real_, 4)
       )
 
       # MDRR
@@ -272,7 +293,9 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
       )
       mdrr_map[[as.character(oid)]] <- round(mdrr_val, 4)
 
-      logger$info(sprintf("Outcome %d: HR=%.3f [%.3f, %.3f] p=%.4f", oid, hr, ci_lower, ci_upper, p_val))
+      if (!reserved) {
+        logger$info(sprintf("Outcome %d: HR=%.3f [%.3f, %.3f] p=%.4f", oid, hr, ci_lower, ci_upper, p_val))
+      }
     }
 
     # ── Negative control calibration (if provided) ──────────
@@ -319,8 +342,8 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
           }, error = function(e) NA_real_)
           nc_estimates[[length(nc_estimates) + 1]] <- list(
             outcome_id = nc_id,
-            log_rr     = round(nc_lr, 4),
-            se_log_rr  = round(nc_se %||% NA_real_, 4)
+            log_rr     = value(nc_lr, 4),
+            se_log_rr  = value(nc_se %||% NA_real_, 4)
           )
         }, error = function(e) {
           logger$warn(sprintf("NC outcome %d failed: %s", nc_id, e$message))
@@ -334,14 +357,25 @@ run_estimation_pipeline <- function(spec, connectionDetails, logger) {
     # gate ledger (S6) can read informative_negative_controls + calibrated
     # estimates. Best-effort — a calibration failure must not fail the run.
     calibration_data <- NULL
-    if (!is.null(nc_data) && length(nc_data$estimates) > 0) {
+    if (reserved || length(nc_data$estimates) > 0) {
       calibration_data <- tryCatch(
-        compute_calibration(estimates_list, nc_data$estimates),
+        compute_calibration(estimates_list, nc_data$estimates, minimum, full_precision = reserved),
         error = function(e) {
           logger$warn(paste("Calibration failed:", e$message))
           NULL
         }
       )
+    }
+
+    if (reserved) {
+      # Bind both artifacts to the dispatched item. A calibration error leaves
+      # diagnostic evidence intact, but cannot authorize S6.
+      if (!is.null(calibration_data)) calibration_data$execution_ref <- study$execution_ref
+      return(list(status = "completed", execution_ref = study$execution_ref,
+                  outcome_diagnostics = diagnostics,
+                  estimates = lapply(estimates_list, function(x) list(outcome_id = x$outcome_id)),
+                  negative_controls = nc_data$estimates %||% list(),
+                  calibration = calibration_data))
     }
 
     # ── Compile balance summary ─────────────────────────────
