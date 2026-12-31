@@ -28,6 +28,42 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 10:46 UTC — M0.5 #387 `afterAll` fix & M4.4 destructive-migration test inventory
+
+- **M0.5 (One test set) correction and M4.4 follow-up inventory:** Remains
+  **draft PR open** (unchecked in the plan).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `85fcb0cd-975b-49ae-bc8f-db757254c430`):**
+    - Audited `afterAll` hooks in `backend/tests` on `d4f848d3a` (2 total):
+      - `backend/tests/Feature/FinnGen/IsolationRollbackTest.php:192`: removed
+        unconditional `migrate:fresh --force` on the corrected branch (test
+        remains skipped pending its own disposable database).
+      - `backend/tests/Feature/FinnGen/LoadGencodeGtfCommandTest.php:48`: only
+        removes generated Gencode fixtures (retained).
+    - Direct `--log-events-text` run reported PHPUnit exit `0`, 5 passed, 1
+      skipped, 0 teardown errors (executed in private Postgres containers only).
+    - Audited `git grep -n -e 'migrate:fresh' -e 'db:wipe' -e '--force' -- backend/tests`:
+      `d4f848d3a` had 27 lines across 7 files (6 `migrate:fresh`, 0 `db:wipe`,
+      22 `--force` with 1 overlap); corrected branch has 23 lines across 7 files
+      (2 comment-only `migrate:fresh` hits at
+      `Concerns/SharesPdoAcrossTestConnections.php:195` and
+      `Feature/FinnGen/PrepareSourceVariantsCommandTest.php:11`; 21 `--force`
+      strings: 12 `--force-as-user`, 2 comments/test titles, 2 Gencode CLI
+      flags, 3 inside the still-skipped rollback test at lines 108/112/142, and
+      **2 real `migrate --force` calls** in
+      `backend/tests/Feature/FinnGen/FinnGenSourceToConceptMapSeedTest.php:9,49`).
+    - **Logged follow-up under M4.4:** Address the two real `migrate --force`
+      calls in `FinnGenSourceToConceptMapSeedTest.php:9,49` before shared-DB
+      test runs.
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 387` at
+    10:46 UTC):** PR [#387](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/387)
+    is still `OPEN` (`isDraft: true`) at `427d7f866` (13 `SUCCESS`, 3 `SKIPPED`,
+    1 `FAILURE`); the `IsolationRollbackTest.php` correction has not yet been
+    pushed to GitHub.
+- **M0.4 PR #385 check status (`antigravity:9bf188ae`, via `gh pr view 385` at
+  10:46 UTC):** `OPEN` (`isDraft: true`), 17 `SUCCESS`, 8 `SKIPPED`, 1
+  `IN_PROGRESS`, 0 failures.
+
 ### 10:41 UTC — M1.2 PR #388 opened (guard added; 378 ungated routes remain open); PR #386 CI green
 
 - **M1.2 (Route audit as a test):** Status **PR open / incomplete** (remains
