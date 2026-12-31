@@ -176,11 +176,25 @@ jobs:
           CACHE_STORE: array
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
-        # NOTE: --min=80 applies to the FinnGen service package, not the
-        # whole Laravel app tree.
+        # PHPUnit appends --coverage-filter to the XML includes. Replace the
+        # single app/ include in a local copy so the full FinnGen service
+        # directory is the denominator. Preserve relative paths and test env.
         run: |
-          set +e
+          set -euo pipefail
+          config=$(mktemp ./phpunit-finngen-XXXXXX.xml)
+          trap 'rm -f "$config"' EXIT
+          php -r '
+            $xml = simplexml_load_file("phpunit.xml");
+            $package = "app/Services/FinnGen";
+            if (!$xml || !is_dir($package) || count($xml->source->include->children()) !== 1
+                || (string) $xml->source->include->directory !== "app") {
+                throw new RuntimeException("Review FinnGen coverage paths against phpunit.xml");
+            }
+            $xml->source->include->directory = $package;
+            if (!$xml->asXML($argv[1])) { throw new RuntimeException("Cannot write PHPUnit config"); }
+          ' "$config"
           ./vendor/bin/pest \
+            --configuration="$config" \
             tests/Unit/FinnGen tests/Feature/FinnGen \
             --do-not-fail-on-skipped \
             --do-not-fail-on-warning \
@@ -189,25 +203,8 @@ jobs:
             --do-not-fail-on-phpunit-deprecation \
             --do-not-fail-on-notice \
             --do-not-fail-on-incomplete \
-            --coverage --coverage-filter=app/Services/FinnGen --min=80 \
-            --coverage-clover=coverage-finngen.xml 2>&1 | tee pest-finngen.log
-          pest_status=${PIPESTATUS[0]}
-          set -e
-
-          if [ "$pest_status" -ne 0 ]; then
-            summary=$(grep -E 'Tests:[[:space:]]' pest-finngen.log | tail -1 || true)
-            if echo "$summary" | grep -Eq '[1-9][0-9]* (failed|errored|risky)'; then
-              exit "$pest_status"
-            fi
-            if grep -Eq 'Code coverage below expected' pest-finngen.log; then
-              exit "$pest_status"
-            fi
-            if echo "$summary" | grep -q 'passed'; then
-              echo "Pest exited $pest_status with non-failure issue statuses only; continuing."
-              exit 0
-            fi
-            exit "$pest_status"
-          fi
+            --coverage --min=80 \
+            --coverage-clover=coverage-finngen.xml
 
       - name: Upload coverage artifact
         if: always()
