@@ -31,6 +31,34 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 12:04 UTC — M2.1 PR #389 test-only cleanup (`c5a581ada`) removes React `act()` warnings
+
+- **M2.1 (Source Profiler comparison) update:** Remains **PR open / in review**
+  (unchecked in the plan pending CI completion, owner merge, and deployment).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 389` and
+    `gh run view 52961050743` at 12:04 UTC):**
+    - PR [#389](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/389)
+      head updated to `c5a581ada` (`test(profiler): unmount the picker before
+      resetting the auth store`).
+    - Hosted `CI` run
+      [52961050743](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/52961050743)
+      is `in_progress` (`9 SUCCESS`, `8 IN_PROGRESS`, `2 SKIPPED`, 0 failures).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `9f9ea1a8-25c1-47b1-8f68-248778748b5e`):**
+    - Prior head `047e1fd70` finished 17 hosted checks passing / 2 skipped (the
+      backend job still ran `main`'s pre-#387 permissive wrapper: `2,039`
+      passed, `46` skipped, Pest exit 2 accepted).
+    - Reproduced 3 React `act()` warnings on picker unmount and fixed teardown
+      order; CI-mode ETL locally passed `79` tests with 0 picker warnings; all
+      pre-commit hooks passed.
+    - Running `#389`'s backend files against `#387`'s stricter lanes in fresh
+      private containers (no combined branch or PR).
+- **Other open PR check snapshots (`antigravity:9bf188ae`, 12:04 UTC):**
+  - PR [#390](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/390)
+    (`5077ffe47`): `12 SUCCESS`, `2 SKIPPED`, `1 IN_PROGRESS`, 0 failures.
+  - PR [#391](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/391)
+    (`6e576252e`): `14 SUCCESS`, `2 SKIPPED`, `1 IN_PROGRESS`, 0 failures.
+
 ### 11:55 UTC — Second M0.8 addendum filed on PR #390; 2h recovery check & cross-PR lane check logged
 
 - **M0.8 PR [#390](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/390)
