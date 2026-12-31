@@ -30,6 +30,25 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 11:41 UTC — M2.1 PR #389 follow-up (`047e1fd70`) fixes nullable-total percentage calculation
+
+- **M2.1 (Source Profiler comparison) update:** Remains **PR open / in review**
+  (unchecked in the plan pending CI completion, owner merge, and deployment).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 389` at
+    11:40 UTC):** PR [#389](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/389)
+    head updated to `047e1fd70` (`fix(profiler): keep missing row counts
+    distinct from a drop to zero`), 12 files (no new files), hosted checks
+    restarted (`7 SUCCESS`, `7 IN_PROGRESS`, `2 SKIPPED`, 0 failures).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `bda1b0dd-38eb-4294-b64a-bdb9fa9b838d`):** Final review found nullable
+    totals on older profiles could falsely show a `−100%` loss; reproduced in a
+    new test; missing counts in either direction now suppress the percentage
+    while a measured drop to zero remains `−100%`. Isolated `vendor/bin/pest
+    tests/Feature/Profiler --no-progress` passed `8` tests / `43` assertions;
+    Pint, PHPStan, hooks, and `graphify update .` green.
+- **M0.8 PR #390 checks (`antigravity:9bf188ae`, via `gh pr view 390` at
+  11:40 UTC):** `OPEN`, `8 SUCCESS`, `5 IN_PROGRESS`, `2 SKIPPED`, 0 failures.
+
 ### 11:39 UTC — Standalone M0.8 spec PR #390 opened (unapproved proposal for owner review)
 
 - **M0.8 (Specify fresh-execution contract for M3.1):** Status **standalone
