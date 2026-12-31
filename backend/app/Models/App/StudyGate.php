@@ -17,6 +17,11 @@ class StudyGate extends Model
 {
     protected $fillable = [
         'study_id',
+        'study_run_id',
+        'scope',
+        'site_id',
+        'revision',
+        'evidence_json',
         'stage',
         'gate_key',
         'status',
@@ -37,6 +42,7 @@ class StudyGate extends Model
             'stage' => GateStage::class,
             'status' => GateStatus::class,
             'metrics_json' => 'array',
+            'evidence_json' => 'array',
             'threshold_json' => 'array',
             'decided_at' => 'datetime',
         ];
@@ -48,6 +54,18 @@ class StudyGate extends Model
     public function study(): BelongsTo
     {
         return $this->belongsTo(Study::class);
+    }
+
+    /** @return BelongsTo<StudyRun, $this> */
+    public function run(): BelongsTo
+    {
+        return $this->belongsTo(StudyRun::class, 'study_run_id');
+    }
+
+    /** @return BelongsTo<StudySite, $this> */
+    public function site(): BelongsTo
+    {
+        return $this->belongsTo(StudySite::class, 'site_id');
     }
 
     /**
