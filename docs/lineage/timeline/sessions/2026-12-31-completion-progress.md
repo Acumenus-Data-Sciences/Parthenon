@@ -20,6 +20,7 @@ related_prs:
   - 389
   - 390
   - 391
+  - 392
 ---
 
 # Parthenon Completion Progress Log
@@ -30,6 +31,45 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 12:28 UTC — M3.1 Phase 1a PR #392 opened in review; M0.8 PR #390 CI all green
+
+- **M3.1 Phase 1a (Design-lock contract, no migration):** Status **PR open / in
+  review** (M3.1 remains unchecked in the plan; `1a-ui` paused pending lead
+  review of response shape; Codex proceeding independently to `1b` schema
+  slice).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 392` at
+    12:28 UTC):**
+    - PR [#392](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/392)
+      (`feat/study-design-run-contract` → `main`, head `ba72535de`, title
+      `feat(studies): freeze reviewed estimation hypotheses at design lock (M3.1
+      phase 1a)`) is `OPEN`, `isDraft: false`.
+    - Confirmed 8 backend files (`StudyDesignController.php`,
+      `StudyResultController.php`, `StudyDesignLockService.php`,
+      `StudyDesignReadinessService.php`, `StudyExecutionContract.php`,
+      `StudyExecutionContractValidator.php`, `StudyExecutionContractTest.php`,
+      `StudyExecutionContractValidatorTest.php`) — no migrations, no UI edits.
+    - Hosted CI started (`4 SUCCESS`, `9 IN_PROGRESS`, `1 QUEUED`, `2 SKIPPED`,
+      0 failures).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `039eff12-362a-4ee8-aaec-a64297d4761a`):**
+    - Implements `normalized_spec_json.validation_plan.execution_contract` v1,
+      422 errors keyed by field, readiness `data.execution_contract_errors`,
+      and digest in provenance/readiness/manifest/artifact metadata; keeps
+      existing locks readable and protects result primary at study level.
+    - Local isolated Postgres 16 synthetic Pest run (`StudyDesign` unit +
+      feature, `Api/V1/Study*`, and `Studies` excluding recorded HypertensionV3
+      fixture): `179` passed, `1,004` assertions (`55` new cases); `Pint
+      --test`, full PHPStan, `tsc -b`, `Vite build --outDir /tmp/verified-dist`,
+      `graphify update .`, and commit hooks passed (existing Vite large-chunk
+      warning unchanged). No schema, live access, execution, or UI changes.
+    - Proceeding to Phase `1b` independently (planned same-commit lineage note:
+      `docs/lineage/modules/studies/2026-12-31-study-run-evidence-schema.md`
+      with catalog regeneration; will link once the `1b` PR is open).
+- **M0.8 PR [#390](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/390)
+  CI verified all green (`antigravity:9bf188ae`, 12:25 UTC):** `13 SUCCESS`,
+  `2 SKIPPED`, 0 failures (all 9 completion PRs `#383`–`#391` verified non-draft
+  with 0 failures; `#392` CI running).
 
 ### 12:16 UTC — M2.1 PR #389 READY for owner review (17/17 checks green) & M0.8 Phase 0 PR #391 all green
 
