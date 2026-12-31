@@ -11,6 +11,7 @@ use App\Models\App\DqdResult;
 use App\Models\App\SourceRelease;
 use App\Services\Dqd\Checks\Plausibility\AgeRangeCheck;
 use App\Services\Dqd\DqdCheckRegistry;
+use App\Services\Dqd\DqdEngineService;
 use App\Services\Studies\Gates\RunGateKey;
 use App\Services\Studies\Runs\RunEvidenceMismatch;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -245,3 +246,13 @@ it('does not infer a zero violation count from missing DQD measurements', functi
         ->and($run->refresh()->state)->toBe('failed')
         ->and($run->gates()->where('stage', GateStage::DataQuality)->exists())->toBeFalse();
 })->with(['SELECT NULL AS count', 'SELECT 0 AS count WHERE FALSE', 'SELECT 0 AS count UNION ALL SELECT 1 AS count']);
+
+it('refuses a reserved DQD check without an explicit connection before querying a default', function (?string $connection) {
+    $f = new LocalStudyRunFixture($this);
+    $f->source->source_connection = $connection;
+    $id = (string) Str::uuid();
+    expect(fn () => app(DqdEngineService::class)->runAll(
+        $f->source, $id, $f->design->sources[0]['source_release_id']
+    ))->toThrow(RuntimeException::class, 'explicit source connection')
+        ->and(DqdResult::where('run_id', $id)->exists())->toBeFalse();
+})->with([null, '', '  ']);

@@ -171,6 +171,9 @@ class DqdEngineService
      */
     private function executeChecks(Source $source, array $checks, string $runId, ?int $releaseId = null): array
     {
+        if ($releaseId !== null && trim((string) $source->source_connection) === '') {
+            throw new \RuntimeException('Reserved DQD checks require an explicit source connection.');
+        }
         $cdmSchema = $source->getTableQualifier(DaimonType::CDM) ?? 'omop';
         $vocabSchema = $source->getTableQualifier(DaimonType::Vocabulary) ?? ($releaseId === null ? 'omop' : $cdmSchema);
 

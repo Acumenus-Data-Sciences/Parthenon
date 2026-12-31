@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Enums\ExecutionStatus;
 use App\Models\App\CohortDefinition;
 use App\Models\User;
 use App\Services\Cohort\CohortWriteReservation;
@@ -36,43 +35,18 @@ class SeedPancreasCohortDefinitionsCommand extends Command
             return self::FAILURE;
         }
 
-        return CohortWriteReservation::guard(self::SOURCE_ID, [], fn () => $this->seedMemberships($adminId));
-    }
-
-    private function seedMemberships(int $adminId): int
-    {
         foreach ($this->getCohortDefinitions($adminId) as $def) {
-            /** @var CohortDefinition $cohort */
-            $cohort = CohortDefinition::updateOrCreate(
-                ['name' => $def['name']],
-                $def,
+            [$cohort, $count] = CohortWriteReservation::replaceMembership(
+                self::SOURCE_ID, 'pancreas',
+                fn () => CohortDefinition::updateOrCreate(['name' => $def['name']], $def),
+                function (int $id) use ($def): int {
+                    $connection = DB::connection('pancreas');
+                    $connection->statement('DELETE FROM pancreas_results.cohort WHERE cohort_definition_id = ?', [$id]);
+                    $connection->statement($this->getMembershipSql($id, $def['_membership_key']));
+
+                    return $connection->table('pancreas_results.cohort')->where('cohort_definition_id', $id)->count();
+                },
             );
-
-            $cohortId = $cohort->id;
-
-            // Clear existing membership for this definition before repopulating.
-            DB::connection('pancreas')->statement(
-                'DELETE FROM pancreas_results.cohort WHERE cohort_definition_id = ?',
-                [$cohortId],
-            );
-
-            // Insert membership via the pre-generation SQL for this cohort.
-            DB::connection('pancreas')->statement(
-                $this->getMembershipSql($cohortId, $def['_membership_key']),
-            );
-
-            $count = DB::connection('pancreas')
-                ->table('pancreas_results.cohort')
-                ->where('cohort_definition_id', $cohortId)
-                ->count();
-
-            $cohort->generations()->create([
-                'source_id' => self::SOURCE_ID,
-                'status' => ExecutionStatus::Completed,
-                'started_at' => now(),
-                'completed_at' => now(),
-                'person_count' => $count,
-            ]);
 
             $verb = $cohort->wasRecentlyCreated ? 'Created' : 'Updated';
             $this->info("{$verb}: {$cohort->name} — {$count} subjects");

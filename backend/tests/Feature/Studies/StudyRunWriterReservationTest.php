@@ -118,3 +118,60 @@ it('keeps the writer fence after cancellation and does not dispatch another coho
         ->and($run->gates()->where('stage', GateStage::CohortDiagnostics)->count())->toBe(0)
         ->and(fn () => CohortWriteReservation::guard($f->source->id, [], fn () => true))->toThrow(ConflictHttpException::class);
 });
+
+it('commits maintenance history per cohort and rolls back only a failed membership replacement', function () {
+    $f = new LocalStudyRunFixture($this);
+    $source = $f->source->id;
+    $cohort = CohortDefinition::findOrFail($f->design->cohorts['target']);
+    $resolve = fn () => $cohort;
+    $level = DB::transactionLevel();
+    $connection = 'synthetic_members';
+    config(["database.connections.$connection" => config('database.connections.'.DB::getDefaultConnection())]);
+    $members = DB::connection($connection);
+    try {
+        $members->statement('CREATE TEMP TABLE cohort (id bigint, subject_id bigint)');
+        $replace = fn (Closure $write) => CohortWriteReservation::replaceMembership($source, $connection, $resolve, $write);
+        $replace(function (int $id) use ($members, $level, $source, $cohort) {
+            expect(DB::transactionLevel())->toBe($level)
+                ->and($members->transactionLevel())->toBe(1)
+                ->and($cohort->generations()->sole()->status)->toBe(ExecutionStatus::Running)
+                ->and(fn () => CohortWriteReservation::guard($source, [$id], fn () => true, reserve: true))
+                ->toThrow(ConflictHttpException::class);
+            $members->table('pg_temp.cohort')->insert(['id' => $id, 'subject_id' => 101]);
+
+            return 1;
+        });
+        $first = $cohort->generations()->sole();
+        expect(fn () => $replace(function () use ($members) {
+            $members->table('pg_temp.cohort')->update(['subject_id' => 202]);
+            throw new RuntimeException('Synthetic membership failure.');
+        }))->toThrow(RuntimeException::class, 'Synthetic membership failure.')
+            ->and($first->refresh()->status)->toBe(ExecutionStatus::Completed)
+            ->and($first->person_count)->toBe(1)
+            ->and($cohort->generations()->latest('id')->first()->status)->toBe(ExecutionStatus::Failed)
+            ->and($members->table('pg_temp.cohort')->sole()->subject_id)->toBe(101);
+    } finally {
+        DB::purge($connection);
+    }
+});
+
+it('selects the newest generation ID when maintenance completions share a timestamp', function () {
+    $f = new LocalStudyRunFixture($this);
+    $cohort = CohortDefinition::findOrFail($f->design->cohorts['target']);
+    $at = now()->startOfSecond();
+    foreach ([20, 31] as $size) {
+        $generation = $cohort->generations()->create([
+            'source_id' => $f->source->id, 'status' => ExecutionStatus::Completed,
+            'person_count' => $size, 'started_at' => $at, 'completed_at' => $at,
+        ]);
+        $generation->created_at = $at;
+        $generation->save();
+    }
+    Permission::findOrCreate('cohorts.view', 'web');
+    $this->actingAs($f->design->creator->givePermissionTo('cohorts.view'));
+    $this->getJson("/api/v1/cohort-definitions/{$cohort->id}")->assertOk()
+        ->assertJsonPath('data.latest_generation.id', $generation->id)
+        ->assertJsonPath('data.generation_sources.0.person_count', 31);
+    $this->getJson("/api/v1/cohort-definitions/{$cohort->id}/generations")->assertOk()
+        ->assertJsonPath('data.0.id', $generation->id);
+});
