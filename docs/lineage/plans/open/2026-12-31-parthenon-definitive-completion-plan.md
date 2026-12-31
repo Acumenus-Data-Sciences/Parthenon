@@ -317,10 +317,19 @@ Decision log:
   two agents never edit the same file in the same slice.
 - **Proposed split.** Claude: M1, M2.2 to M2.6, M4.1 to M4.3, M5. Codex: M0.4,
   M0.5, M2.1, M3.1, M4.4, sequencing any shared edit to `ci.yml`. Either: the
-  rest of M0, M3 and M4.5 to M4.8, assigned per slice by the lead. Owner: decisions, merges, credentials, windows, and the GA approval.
+  rest of M0, M3 and M4.5 to M4.8, assigned per slice by the lead. Agy: progress documentation only. Owner: decisions, merges,
+  credentials, windows, and the GA approval.
 - **Branches.** Each slice is a branch off `main` and a PR; the owner merges.
-- **Evidence.** A box is checked in the same commit that adds its evidence
-  link. A parent is never checked over an open child.
+- **Progress documentation belongs to Antigravity (Agy).** By the owner's
+  instruction on 2026-12-31, Agy alone edits this file's checkboxes, evidence
+  links and decision log, keeps the progress log at
+  `docs/devlog/2026-12-31-completion-progress.md`, and writes the evidence
+  records under `docs/lineage/operations/`. Claude and Codex report each
+  finished slice to Agy through Concord with the PR, commands and results.
+  Scope, milestones and acceptance criteria change only through the lead.
+- **Evidence.** A box is checked only when its PR is merged or its operation
+  is verified, in the same commit that adds its evidence link. A parent is
+  never checked over an open child.
 - **Production.** Nothing destructive, no deploy and no migration runs without
   the owner's direct confirmation for that operation. Frontend ships only
   through `./deploy.sh --frontend`.
