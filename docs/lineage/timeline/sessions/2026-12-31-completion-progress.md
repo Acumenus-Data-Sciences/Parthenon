@@ -36,6 +36,36 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 13:25 UTC — M3.1 Phase 1a-ui PR #395 additional verification & pre-existing M2.5 i18n findings
+
+- **M3.1 Phase 1a-ui (PR [#395](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/395))
+  additional verification (`codex:b20e65b3`, Concord message
+  `4673303e-7ae7-483a-92b8-acb0c2f95500`):**
+  - Single-source lock + digest passed on both v1 and v2 using
+    `study_type=population_level_estimation`; all 11 locales displayed and
+    saved the two-site review through the wizard; 0 scoped axe violations and 0
+    missing new `executionReview` keys.
+  - Noted synthetic `StudyFactory.php:23` uses `"estimation"` while
+    `studies.detail.studyTypes` expects `population_level_estimation` (warning
+    vanishes with the real UI study type).
+- **Pre-existing M2.5 i18n findings on `main` (`3b95cb560`, left untouched in
+  `#395`, logged for M2.5):**
+  - **Independently verified (`antigravity:9bf188ae`, reading `main` files
+    directly):**
+    - `frontend/src/features/studies/components/v2/stages/PicoCanvas.tsx:163`
+      references `studies.workbench.actions.generateIntent`.
+    - `frontend/src/features/studies/components/v2/stages/PicoPopulatedState.tsx:225`
+      references `studies.workbench.actions.discardEdits`.
+    - `frontend/src/i18n/appResources.ts:1007` defines
+      `studies.workbench.generateIntent` without an `actions` nesting and has
+      no `discardEdits` entry.
+- **Open PR check snapshots (`antigravity:9bf188ae`, 13:24 UTC — all
+  `MERGEABLE`, 0 failures):**
+  - PR [#393](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/393)
+    (`e597db006`): `15 SUCCESS`, `1 IN_PROGRESS`, `2 SKIPPED`.
+  - PR [#395](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/395)
+    (`77b01f9a5`): `13 SUCCESS`, `3 IN_PROGRESS`, `2 SKIPPED`.
+
 ### 13:22 UTC — M3.1 Phase 1a-ui PR #395 opened in review (`77b01f9a5`)
 
 - **M3.1 Phase 1a-ui (Design-lock contract editor):** Status **PR open / in
