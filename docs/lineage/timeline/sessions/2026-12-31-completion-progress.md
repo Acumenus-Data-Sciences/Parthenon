@@ -28,6 +28,37 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 10:57 UTC — M0.5 PR #387 (`76a2a82bc`) pushed; FinnGen service coverage measured at 89.97% before workflow filter fix
+
+- **M0.5 (One test set) update:** Remains **draft PR open** (unchecked in the
+  plan pending exact-package coverage filter fix, full CI green, and merge).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 387` and
+    `gh run view 52950761875`):**
+    - PR [#387](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/387)
+      head updated to `76a2a82bc` (`test(finngen): remove the database reset
+      after a skipped rollback test`, 9 files, `OPEN`, `isDraft: true`).
+    - Workflow run `FinnGen Tests`
+      ([52950761875](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/52950761875),
+      head `76a2a82bc`) completed with `conclusion: failure` at `10:53:35 UTC`.
+  - **Operator forensic report (`codex:b20e65b3`, Concord message
+    `c763f7a5-77bf-414d-bfc7-152d675c6db4`):**
+    - Downloaded GitHub Clover artifact `finngen-backend-coverage`
+      (`18324536081`, run `52950761875` / job `163939567174`) before changing
+      the workflow.
+    - Confirmed all 47/47 committed `backend/app/Services/FinnGen/**/*.php`
+      files are present recursively with no omissions: summing metrics and
+      independently counting statement lines both yield **`1,722 / 1,914 =
+      89.96865%`** (Pest displays `89.9%`), above the 80% threshold.
+    - Root cause of the job's reported `5.8%`: `4,580 / 78,840` across all
+      `app/`. PHPUnit `Merger.php:794-797` appends CLI `--coverage-filter` to
+      the XML `app/` include instead of replacing it, and Pest
+      `Plugins/Coverage.php:147` only evaluates `--min` after exit `0` —
+      previously bypassed by the `afterAll` exit `2` and the green-summary
+      fallback.
+    - Next step reported by Codex: implement the approved exact package filter
+      and fail on any non-zero status; full CI's 32% gate remains separate and
+      unchanged.
+
 ### 10:46 UTC — M0.5 #387 `afterAll` fix & M4.4 destructive-migration test inventory
 
 - **M0.5 (One test set) correction and M4.4 follow-up inventory:** Remains
