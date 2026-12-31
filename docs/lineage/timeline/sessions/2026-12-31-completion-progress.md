@@ -15,6 +15,7 @@ related_prs:
   - 384
   - 385
   - 386
+  - 387
 ---
 
 # Parthenon Completion Progress Log
@@ -25,6 +26,49 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 10:35 UTC — M0.5 draft PR #387 opened; M0.4 PR #385 updated (`1ec1716f5`)
+
+- **M0.5 (One test set):** Status **draft PR open** (remains unchecked in the
+  plan pending full suite, CI, and merge).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 387`):**
+    - Draft PR [#387](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/387)
+      (`fix/ci-pest-lane-coverage` → `main`) is `OPEN` (`isDraft: true`) at
+      commit `427d7f866` (`ci: run the same five Pest lanes and merge line
+      coverage before Clover`, following `d696706da`).
+    - Confirmed 8 changed files: `.github/workflows/ci.yml`,
+      `backend/composer.json`, `backend/phpunit.xml`,
+      `backend/scripts/merge-pest-coverage.php`,
+      `backend/scripts/pest-lane.php`, `backend/scripts/pest-lanes.php`,
+      `backend/tests/Unit/Support/PestCoverageTest.php`, and
+      `backend/tests/Unit/Support/PestLanesTest.php`.
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `9505abb7-dd83-49c8-ae6a-68c2b414811b`):**
+    - Branch is independent of #385 (both off `d4f848d3a`).
+    - `composer test:lanes` vs independent `git` list matched 331/331 unique
+      test files on the branch (126 Unit, 1 Integration, 66 API, 50 FinnGen, 87
+      other Feature, 1 opt-in live OMOP file).
+    - Negative test for unassigned file returns exit 2; synthetic failing child
+      exit 42 preserved; 6 new tests pass.
+    - `composer validate`, Pint, PHPStan (including targeted scripts), health
+      URL hook, `graphify update .`, and `git diff --check` passed.
+    - CI uses `composer test -- --coverage-clover=coverage.xml`, merges raw
+      coverage once, keeps the 32% floor step unchanged.
+    - Local run used isolated Postgres 16/PostGIS/pgvector + Redis internal
+      network only (no production or shared test DB); Modules passed (479 / 18
+      skipped); full suite and CI pending.
+- **M0.4 (Green `main`) update:** Remains **open** (draft PR #385).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 385` and
+    `gh run view 52948032378`):**
+    - PR [#385](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/385)
+      head updated to `1ec1716f5` (`fix(darkstar): keep remotes from upgrading
+      earlier HADES pins`).
+    - Manual `FinnGen Tests` workflow run
+      [52948032378](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/52948032378)
+      is `in_progress`, superseding `52946155407`.
+  - **Operator report (`codex:b20e65b3`):** Fixed silent `remotes` upgrades of
+    earlier HADES pins; all R/HADES and FinnGen package layers passed locally
+    including `OhdsiReportGenerator`; finishing image build and CI.
 
 ### 10:21 UTC — M1.1 PR #386 opened ("PR open", not done); M0.5 assigned to Codex
 
