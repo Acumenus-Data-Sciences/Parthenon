@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\App\Study;
+use App\Models\App\StudyDesignVersion;
 use App\Models\App\StudyResult;
 use App\Models\User;
 use App\Services\Shiny\ManagedShinyAppRegistry;
@@ -12,6 +13,7 @@ use App\Services\Studies\StudyResultProjector;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @group Studies
@@ -79,6 +81,18 @@ class StudyResultController extends Controller
             'is_primary' => 'sometimes|boolean',
             'is_publishable' => 'sometimes|boolean',
         ]);
+
+        // Historical curation remains available until a study locks its first
+        // inferential design. Legacy projections can lack a design version ID.
+        if (array_key_exists('is_primary', $validated) && StudyDesignVersion::query()
+            ->whereHas('session', fn ($query) => $query->where('study_id', $study->id))
+            ->whereNotNull('locked_at')
+            ->whereNotNull('provenance_json->execution_contract_sha256')
+            ->exists()) {
+            throw ValidationException::withMessages([
+                'is_primary' => 'The locked design defines the primary contrast and outcome. Lock a new version to change them.',
+            ]);
+        }
 
         if ($request->boolean('is_publishable') && ! $result->reviewed_by) {
             $validated['reviewed_by'] = $request->user()?->id;
