@@ -31,6 +31,31 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 12:07 UTC — Owner approves M0.8 design for branch implementation; M3.1 Phase 1 assigned to Codex
+
+- **M0.8 (Specify fresh-execution contract for M3.1):** Design **approved by
+  owner on 2026-12-31 for implementation in branches** (reported by lead
+  `claude-code:a82e74f6`, Concord message `0afbd4f5-433c-417f-8ffa-0cb610bcbc15`).
+  **M0.8 and M3.1 both remain unchecked** in the completion plan (not done).
+  - Updated PR [#390](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/390)
+    (`docs/lineage/design/specs/2026-12-31-study-fresh-execution-contract.md`):
+    changed frontmatter `status` to `accepted` (approved, not yet implemented),
+    replaced the unapproved banner with the 2026-12-31 owner approval for
+    branch implementation, recorded the **decided cross-site rule** (primary
+    contrast must clear at every required site; one failing required site blocks
+    the study-level result; no partial-site success), and retained explicit
+    limits (no merging, schema rollout, production migration, or live Study 114
+    run authorized; D6 remains closed; deadlines, retry policy, and compute
+    capacity remain open).
+- **M3.1 (Fresh-execution contract implementation):**
+  - **Phase 0 (fail closed):** PR [#391](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/391)
+    (`fix/orchestrator-fail-closed`) in review.
+  - **Phase 1 (evidence & decisions):** Assigned by lead to `codex:b20e65b3` as
+    slices **`1a`** (design-lock contract, no migration) and **`1b`** (schema
+    only), followed by **`1c`–`1f`** after lead review.
+- Recorded the approval, decided cross-site rule, and slice assignment in the
+  completion plan's `Decision log`.
+
 ### 12:04 UTC — M2.1 PR #389 test-only cleanup (`c5a581ada`) removes React `act()` warnings
 
 - **M2.1 (Source Profiler comparison) update:** Remains **PR open / in review**

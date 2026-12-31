@@ -321,7 +321,17 @@ Decision log:
   minimum 25 informative controls; primary uncorrected + BH on secondary
   outcomes; writer reservations; cancel by starter, PI, lead statistician, or
   super-admin. Still open: deadlines, retry policy, compute capacity, schema
-  rollout, D6, and owner sign-off on the complete M0.8 document (PR #390).
+  rollout, and D6.
+- 2026-12-31 (M0.8 design approval and cross-site rule, given directly to
+  `claude-code:a82e74f6`): owner approved the M0.8 design (PR #390,
+  `status: accepted`) for implementation in branches and decided the cross-site
+  rule (primary contrast must clear at every required site; one failing
+  required site blocks the study-level result; no partial-site success). M3.1
+  Phase 1 assigned to Codex as slices `1a` (design-lock contract, no migration)
+  and `1b` (schema only), then `1c`–`1f` after lead review; Phase 0 is PR #391
+  in review. This does not authorize merging, schema rollout, production
+  migration, or a live Study 114 run (D6 remains closed); deadlines, retry
+  policy, and compute capacity remain open. M0.8 and M3.1 remain unchecked.
 
 ## Ownership and working rules
 
