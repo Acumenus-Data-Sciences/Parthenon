@@ -195,7 +195,7 @@ RUN --mount=type=secret,id=github_pat,required=false \
     CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
   remotes::install_github(c( \
-    'OHDSI/CohortMethod@v6.0.2', \
+    'OHDSI/CohortMethod@v6.0.3', \
     'OHDSI/PatientLevelPrediction@v6.6.0', \
     'OHDSI/SelfControlledCaseSeries@v6.1.5', \
     'OHDSI/EvidenceSynthesis@v1.1.0', \
