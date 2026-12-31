@@ -36,6 +36,27 @@ class GateBlocked(Exception):
         )
 
 
+class LedgerUnavailable(Exception):
+    """Raised when the gate ledger, or the result of an action the orchestrator
+    took, cannot be trusted: a failed call, a malformed payload, or an ambiguous
+    ledger. The orchestrator must stop and report estimates as blinded; it must
+    never read this as "gating is disabled" or fall back to rows read earlier."""
+
+    def __init__(self, step: str, reason: str) -> None:
+        self.step = step
+        self.reason = reason
+        super().__init__(f"{step}: {reason}")
+
+
+class UnknownAction(Exception):
+    """Raised when authorization is requested for an action the guard has no
+    rule for. An unlisted action is refused rather than allowed by default."""
+
+    def __init__(self, action: str) -> None:
+        self.action = action
+        super().__init__(f"'{action}' is not an action the orchestrator may take")
+
+
 class GateGuard:
     """Reads the gate ledger and authorizes (or refuses) blocking actions."""
 
@@ -67,9 +88,13 @@ class GateGuard:
 
     def assert_may_run(self, action: str, gates: list[dict]) -> None:
         """Raise ``GateBlocked`` if any prerequisite gate for ``action`` is not
-        cleared. No-op when gating is disabled or the action has no prerequisites."""
+        cleared, and ``UnknownAction`` if the guard has no rule for ``action``
+        (checked first, so it holds even when gating is disabled). No-op when
+        gating is disabled."""
+        if action not in PREREQUISITES:
+            raise UnknownAction(action)
         if not self._gating_enabled:
             return
-        for prerequisite in PREREQUISITES.get(action, ()):  # noqa: B007
+        for prerequisite in PREREQUISITES[action]:
             if not self.gate_clears(gates, prerequisite):
                 raise GateBlocked(action, prerequisite, self.reasons_for(gates, prerequisite))
