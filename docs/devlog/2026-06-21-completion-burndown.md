@@ -8,8 +8,8 @@ lineage_anchor: false
 supersedes: []
 superseded_by: null
 related_code:
-  - docs/lineage/plans/open/2026-06-18-application-completion-plan.md
-  - docs/lineage/plans/open/2026-06-21-remaining-53-collaborative-execution-plan.md
+  - docs/lineage/plans/closed/2026-06-18-application-completion-plan.md
+  - docs/lineage/plans/closed/2026-06-21-remaining-53-collaborative-execution-plan.md
 related_prs: []
 ---
 

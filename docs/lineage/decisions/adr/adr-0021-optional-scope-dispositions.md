@@ -21,7 +21,7 @@ related_code:
 ## Context
 
 The 2026-06-18 application-completion audit
-(`docs/lineage/plans/open/2026-06-18-application-completion-plan.md`, Phase 9)
+(`docs/lineage/plans/closed/2026-06-18-application-completion-plan.md`, Phase 9)
 flagged several surfaces that read as unfinished *core* product promises rather
 than deliberate scope:
 

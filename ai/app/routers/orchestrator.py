@@ -16,7 +16,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.agency.api_client import AgencyApiClient
-from app.orchestrator.guards import GateBlocked
+from app.orchestrator.guards import GateBlocked, LedgerUnavailable, UnknownAction
 from app.orchestrator.state_machine import StudyOrchestrator
 from app.orchestrator.tools import OrchestratorTools
 
@@ -71,6 +71,22 @@ async def run_orchestration(req: OrchestrateRequest) -> dict[str, Any]:
             "prerequisite": blocked.prerequisite,
             "reasons": blocked.reasons,
             "message": str(blocked),
+        }
+
+    except (LedgerUnavailable, UnknownAction) as failure:
+        # Fail closed: nothing is reported as advanced and estimates are reported
+        # as blinded. gating_enabled is null because it could not be established.
+        logger.warning("orchestrator stopped for study %s: %s", req.study_ref, failure)
+        return {
+            "status": "error",
+            "study": req.study_ref,
+            "advanced_to": None,
+            "halted_at": None,
+            "estimates_blinded": True,
+            "gating_enabled": None,
+            "actions_taken": [],
+            "stages": [],
+            "message": str(failure),
         }
 
     return {"status": "ok", **result.to_dict()}

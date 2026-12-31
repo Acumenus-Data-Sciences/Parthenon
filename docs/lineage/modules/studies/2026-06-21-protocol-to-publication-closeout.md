@@ -32,7 +32,7 @@ related_code:
 This closeout records the shipped evidence for each phase of the ADR-0020
 protocol-to-publication pipeline. All seven phases (P0–P6) landed in code with
 passing tests between 2026-06-19 and 2026-06-21. It satisfies the
-`docs/lineage/plans/open/2026-06-18-application-completion-plan.md` Phase 3
+`docs/lineage/plans/closed/2026-06-18-application-completion-plan.md` Phase 3
 acceptance "Protocol-to-publication has shipped closeout evidence for each
 phase." The implementation plan
 (`docs/lineage/plans/open/protocol-to-publication-implementation-plan.md`)

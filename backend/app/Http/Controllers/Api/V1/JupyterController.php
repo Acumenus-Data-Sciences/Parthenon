@@ -89,7 +89,9 @@ class JupyterController extends Controller
      */
     public function audit(Request $request): JsonResponse
     {
-        if ($request->header('X-Hub-Api-Key') !== $this->hubApiKey) {
+        // Fail closed: an unset key must not match an empty header.
+        $presented = (string) $request->header('X-Hub-Api-Key', '');
+        if ($this->hubApiKey === '' || ! hash_equals($this->hubApiKey, $presented)) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 
