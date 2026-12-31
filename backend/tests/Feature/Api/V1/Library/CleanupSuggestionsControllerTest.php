@@ -6,16 +6,25 @@ use App\Models\App\LibraryCleanupSuggestion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 class CleanupSuggestionsControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        foreach (['cohorts.view'] as $permission) {
+            Permission::findOrCreate($permission, 'web');
+        }
+    }
+
     public function test_index_returns_current_users_suggestions_only(): void
     {
-        $alice = User::factory()->create();
-        $bob = User::factory()->create();
+        $alice = User::factory()->create()->givePermissionTo(['cohorts.view']);
+        $bob = User::factory()->create()->givePermissionTo(['cohorts.view']);
 
         LibraryCleanupSuggestion::create([
             'user_id' => $alice->id,
@@ -47,7 +56,7 @@ class CleanupSuggestionsControllerTest extends TestCase
 
     public function test_index_orders_by_oldest_activity_first(): void
     {
-        $alice = User::factory()->create();
+        $alice = User::factory()->create()->givePermissionTo(['cohorts.view']);
         $recent = LibraryCleanupSuggestion::create([
             'user_id' => $alice->id,
             'item_type' => 'concept_set',

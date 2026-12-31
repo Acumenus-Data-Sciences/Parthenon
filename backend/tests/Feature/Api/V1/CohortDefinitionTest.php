@@ -7,8 +7,16 @@ use App\Models\App\Source;
 use App\Models\User;
 use App\Services\Cohort\CohortGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['cohorts.view', 'cohorts.create', 'cohorts.generate'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 /**
  * Minimal valid cohort expression (PascalCase keys per OHDSI Circe convention).
@@ -33,7 +41,7 @@ it('requires authentication to list cohort definitions', function () {
 });
 
 it('creates a cohort definition with valid expression', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create', 'cohorts.generate']);
 
     $response = $this->actingAs($user)
         ->postJson('/api/v1/cohort-definitions', [
@@ -51,7 +59,7 @@ it('creates a cohort definition with valid expression', function () {
 });
 
 it('validates required fields on creation', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create', 'cohorts.generate']);
 
     $this->actingAs($user)
         ->postJson('/api/v1/cohort-definitions', [
@@ -61,7 +69,7 @@ it('validates required fields on creation', function () {
 });
 
 it('lists cohort definitions with generation stats', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create', 'cohorts.generate']);
     CohortDefinition::factory()->count(3)->create(['author_id' => $user->id]);
 
     $response = $this->actingAs($user)
@@ -72,7 +80,7 @@ it('lists cohort definitions with generation stats', function () {
 });
 
 it('shows a cohort definition with generations', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create', 'cohorts.generate']);
     $cohort = CohortDefinition::factory()->create(['author_id' => $user->id]);
 
     $response = $this->actingAs($user)
@@ -84,7 +92,7 @@ it('shows a cohort definition with generations', function () {
 });
 
 it('updates a cohort definition and increments version', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create', 'cohorts.generate']);
     $cohort = CohortDefinition::factory()->create([
         'author_id' => $user->id,
         'version' => 1,
@@ -113,7 +121,7 @@ it('updates a cohort definition and increments version', function () {
 });
 
 it('soft deletes a cohort definition', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create', 'cohorts.generate']);
     $cohort = CohortDefinition::factory()->create(['author_id' => $user->id]);
 
     $this->actingAs($user)
@@ -125,7 +133,7 @@ it('soft deletes a cohort definition', function () {
 });
 
 it('copies a cohort definition', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create', 'cohorts.generate']);
     $cohort = CohortDefinition::factory()->create(['author_id' => $user->id]);
 
     $response = $this->actingAs($user)
@@ -138,7 +146,7 @@ it('copies a cohort definition', function () {
 });
 
 it('previews compiled SQL', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create', 'cohorts.generate']);
     $cohort = CohortDefinition::factory()->create(['author_id' => $user->id]);
 
     $response = $this->actingAs($user)
@@ -149,7 +157,7 @@ it('previews compiled SQL', function () {
 });
 
 it('dispatches generation job', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create', 'cohorts.generate']);
     $cohort = CohortDefinition::factory()->create(['author_id' => $user->id]);
     $source = Source::factory()->create();
 
@@ -172,7 +180,7 @@ it('claims an existing queued generation instead of creating a duplicate', funct
     // Regression: prior to 2026-05-12, the controller created a Queued row and the
     // service created a SECOND Running row, leaving the controller's row orphaned
     // at status=queued forever. The service must now claim the controller's row.
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create', 'cohorts.generate']);
     $cohort = CohortDefinition::factory()->create(['author_id' => $user->id]);
     $source = Source::factory()->create();
 
@@ -207,7 +215,7 @@ it('claims an existing queued generation instead of creating a duplicate', funct
 });
 
 it('lists generation history', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create', 'cohorts.generate']);
     $cohort = CohortDefinition::factory()->create(['author_id' => $user->id]);
 
     $response = $this->actingAs($user)

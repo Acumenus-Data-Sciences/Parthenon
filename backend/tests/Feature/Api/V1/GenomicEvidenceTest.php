@@ -7,8 +7,16 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['investigations.view', 'investigations.create'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 it('queries open targets via proxy', function () {
     Http::fake([
@@ -17,7 +25,7 @@ it('queries open targets via proxy', function () {
         ]),
     ]);
 
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'active']);
 
     $this->actingAs($user)
@@ -37,7 +45,7 @@ it('queries gwas catalog via proxy', function () {
         ]),
     ]);
 
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'active']);
 
     $this->actingAs($user)
@@ -52,7 +60,7 @@ it('queries gwas catalog via proxy', function () {
 it('uploads gwas summary stats file', function () {
     Storage::fake('local');
 
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'active']);
 
     $file = UploadedFile::fake()->createWithContent(
@@ -70,7 +78,7 @@ it('uploads gwas summary stats file', function () {
 });
 
 it('resolves cross-links between pins', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'active']);
 
     EvidencePin::create([
@@ -101,8 +109,8 @@ it('resolves cross-links between pins', function () {
 });
 
 it('blocks other user from genomic endpoints', function () {
-    $owner = User::factory()->create();
-    $other = User::factory()->create();
+    $owner = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
+    $other = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $owner->id, 'status' => 'active']);
 
     $this->actingAs($other)

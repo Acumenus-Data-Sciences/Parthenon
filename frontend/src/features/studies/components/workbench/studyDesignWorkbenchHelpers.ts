@@ -147,7 +147,10 @@ export function formToSpec(spec: StudyDesignSpec, form: IntentFormState, study: 
       population: { ...objectAt(currentPico, "population"), summary: form.population },
       intervention_or_exposure: { ...objectAt(currentPico, "intervention_or_exposure"), summary: form.exposure },
       comparator: { ...objectAt(currentPico, "comparator"), summary: form.comparator },
-      outcomes: [{ ...objectAt(currentPico, "outcomes.0"), summary: form.outcome, primary: true }],
+      outcomes: [
+        { ...objectAt(currentPico, "outcomes.0"), summary: form.outcome },
+        ...arrayValue(currentPico.outcomes).slice(1),
+      ],
       time: { ...objectAt(currentPico, "time"), summary: form.time },
     },
   };

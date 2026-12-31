@@ -40,7 +40,7 @@ class RolePermissionSeeder extends Seeder
         'cohorts' => ['view', 'create', 'edit', 'delete', 'generate'],
 
         // ── CareBundles Workbench (eCQM materialization + intersections) ──
-        'care-bundles' => ['view', 'materialize', 'create-cohort'],
+        'care-bundles' => ['view', 'create', 'materialize', 'create-cohort'],
 
         // ── Concept sets ─────────────────────────────────────────────────
         'concept-sets' => ['view', 'create', 'edit', 'delete'],
@@ -95,6 +95,20 @@ class RolePermissionSeeder extends Seeder
 
         // ── FinnGen endpoint profile dashboard (Phase 18) ────────────────
         'finngen.endpoint_profile' => ['view', 'compute'],
+
+        'finngen.prs' => ['compute'],
+
+        'commons' => ['view', 'post'],
+
+        'heor' => ['view', 'create', 'run'],
+
+        'investigations' => ['view', 'create'],
+
+        'publish' => ['view', 'create', 'export'],
+
+        'abby' => ['view', 'use'],
+
+        'text-to-sql' => ['generate', 'execute'],
     ];
 
     /**
@@ -115,6 +129,7 @@ class RolePermissionSeeder extends Seeder
             'auth-providers.view', 'auth-providers.configure',
             'sources.view', 'sources.create', 'sources.edit', 'sources.delete',
             'profiles.export',
+            'commons.view', 'commons.post',
             'jobs.view', 'jobs.cancel',
             'system.view-horizon', 'system.view-logs', 'system.manage-config',
             'gis.view', 'gis.load-data', 'gis.import', 'gis.import.manage',
@@ -128,20 +143,27 @@ class RolePermissionSeeder extends Seeder
             'finngen.workbench.use',
             'finngen.endpoint_profile.view',
             'finngen.endpoint_profile.compute',
+            'finngen.prs.compute',
         ],
 
         // Clinical/epidemiological researcher — primary user persona.
         'researcher' => [
             'vocabulary.view',
             'cohorts.view', 'cohorts.create', 'cohorts.edit', 'cohorts.generate',
-            'care-bundles.view', 'care-bundles.create-cohort',
+            'care-bundles.view', 'care-bundles.create', 'care-bundles.create-cohort',
             'concept-sets.view', 'concept-sets.create', 'concept-sets.edit',
             'analyses.view', 'analyses.create', 'analyses.edit', 'analyses.run',
             'studies.view', 'studies.create', 'studies.edit', 'studies.execute',
             'data-quality.view',
             'profiles.view', 'profiles.export',
             'sources.view',
-            'jobs.view',
+            'jobs.view', 'jobs.cancel',
+            'commons.view', 'commons.post',
+            'heor.view', 'heor.create', 'heor.run',
+            'investigations.view', 'investigations.create',
+            'publish.view', 'publish.create', 'publish.export',
+            'abby.view', 'abby.use',
+            'text-to-sql.generate', 'text-to-sql.execute',
             'gis.view', 'gis.import',
             'profiler.view',
             'etl.view', 'etl.create', 'etl.export',
@@ -154,6 +176,7 @@ class RolePermissionSeeder extends Seeder
             'finngen.workbench.use',
             'finngen.endpoint_profile.view',
             'finngen.endpoint_profile.compute',
+            'finngen.prs.compute',
         ],
 
         // Responsible for data pipelines and CDM quality.
@@ -166,8 +189,12 @@ class RolePermissionSeeder extends Seeder
             'profiles.export',
             'jobs.view', 'jobs.cancel',
             'cohorts.view',
-            'care-bundles.view', 'care-bundles.materialize',
+            'care-bundles.view', 'care-bundles.create', 'care-bundles.materialize',
             'analyses.view',
+            'studies.view', 'concept-sets.view', 'gis.view', 'profiles.view',
+            'commons.view', 'commons.post',
+            'abby.view', 'abby.use',
+            'text-to-sql.generate', 'text-to-sql.execute',
             'profiler.view', 'profiler.scan',
             'etl.view', 'etl.create', 'etl.export',
             'patient-similarity.compute',
@@ -176,6 +203,7 @@ class RolePermissionSeeder extends Seeder
             'wiki.view', 'wiki.ingest', 'wiki.lint', 'wiki.manage',
             'finngen.endpoint_profile.view',
             'finngen.endpoint_profile.compute',
+            'finngen.prs.compute',
         ],
 
         // Reviews and approves AI concept mapping suggestions.
@@ -212,6 +240,8 @@ class RolePermissionSeeder extends Seeder
             'wiki.view',
             'finngen.code-explorer.view',
             'finngen.endpoint_profile.view',
+            'commons.view', 'heor.view', 'investigations.view', 'publish.view', 'abby.view',
+            'text-to-sql.generate',
         ],
     ];
 
