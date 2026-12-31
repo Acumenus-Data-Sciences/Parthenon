@@ -4,6 +4,8 @@ import { AlertTriangle, Brain, Loader2, Lock, Plus, Sparkles, Upload } from "luc
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/Modal";
 import { StudyDesignLockPanel } from "./StudyDesignLockPanel";
+import { StudyExecutionContractEditor } from "./StudyExecutionContractEditor";
+import { currentReadiness } from "./workbench/studyExecutionContract";
 import { ProtocolImportProgress } from "./ProtocolImportProgress";
 import { ActionGateHint } from "./workbench/shared/ActionGateHint";
 import { AnalysisPlanPanel } from "./workbench/AnalysisPlanPanel";
@@ -183,7 +185,7 @@ export function StudyDesignWorkbench({ study, headingRef }: StudyDesignWorkbench
       </div>
 
       {sessions.length > 0 && (
-        <div className="grid gap-3 md:grid-cols-[minmax(0,240px)_1fr]">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,240px)_minmax(0,1fr)]">
           <div className="space-y-2">
             <p className="text-[10px] text-text-ghost uppercase tracking-wider">
               {t("studies.workbench.sessions")}
@@ -208,7 +210,7 @@ export function StudyDesignWorkbench({ study, headingRef }: StudyDesignWorkbench
             </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4 overflow-x-auto">
             <div>
               <label className="form-label">{t("studies.workbench.researchQuestion")}</label>
               <textarea
@@ -333,9 +335,12 @@ export function StudyDesignWorkbench({ study, headingRef }: StudyDesignWorkbench
                   onVerify={handleVerifyAnalysisPlan}
                   onMaterialize={handleMaterializeAnalysisPlan}
                 />
+                <StudyExecutionContractEditor workbench={wb} />
                 <StudyDesignLockPanel
-                  readiness={lockReadinessQuery.data ?? null}
-                  isLoading={lockReadinessQuery.isLoading}
+                  editsPending={wb.lockEditsPending}
+                  readiness={currentReadiness(lockReadinessQuery)}
+                  onRefresh={() => void lockReadinessQuery.refetch()}
+                  isLoading={lockReadinessQuery.isLoading || lockReadinessQuery.isFetching}
                   isLocking={lockDesignVersion.isPending}
                   versionStatus={selectedVersion.status}
                   onLock={() => void handleLockVersionRequest()}
@@ -404,7 +409,7 @@ export function StudyDesignWorkbench({ study, headingRef }: StudyDesignWorkbench
             <button type="button" className="btn btn-ghost btn-sm" disabled={lockDesignVersion.isPending} onClick={() => setLockConfirmOpen(false)}>
               {t("studies.workbench.actions.cancel")}
             </button>
-            <button type="button" className="btn btn-primary btn-sm" disabled={lockDesignVersion.isPending} onClick={handleConfirmLock}>
+            <button type="button" className="btn btn-primary btn-sm" disabled={lockDesignVersion.isPending || wb.lockEditsPending || currentReadiness(lockReadinessQuery)?.can_lock !== true} onClick={handleConfirmLock}>
               {lockDesignVersion.isPending ? <Loader2 size={14} className="animate-spin" /> : <Lock size={14} />}
               {t("studies.workbench.lockConfirm.confirm")}
             </button>
