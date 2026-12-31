@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\ExecutionStatus;
 use App\Models\App\CohortDefinition;
 use App\Models\User;
+use App\Services\Cohort\CohortWriteReservation;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +36,11 @@ class SeedPancreasCohortDefinitionsCommand extends Command
             return self::FAILURE;
         }
 
+        return CohortWriteReservation::guard(self::SOURCE_ID, [], fn () => $this->seedMemberships($adminId));
+    }
+
+    private function seedMemberships(int $adminId): int
+    {
         foreach ($this->getCohortDefinitions($adminId) as $def) {
             /** @var CohortDefinition $cohort */
             $cohort = CohortDefinition::updateOrCreate(
@@ -60,15 +66,13 @@ class SeedPancreasCohortDefinitionsCommand extends Command
                 ->where('cohort_definition_id', $cohortId)
                 ->count();
 
-            $cohort->generations()->updateOrCreate(
-                ['source_id' => self::SOURCE_ID],
-                [
-                    'status' => ExecutionStatus::Completed,
-                    'started_at' => now(),
-                    'completed_at' => now(),
-                    'person_count' => $count,
-                ],
-            );
+            $cohort->generations()->create([
+                'source_id' => self::SOURCE_ID,
+                'status' => ExecutionStatus::Completed,
+                'started_at' => now(),
+                'completed_at' => now(),
+                'person_count' => $count,
+            ]);
 
             $verb = $cohort->wasRecentlyCreated ? 'Created' : 'Updated';
             $this->info("{$verb}: {$cohort->name} — {$count} subjects");

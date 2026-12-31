@@ -16,6 +16,7 @@ use App\Services\Analysis\CohortDiagnosticsService;
 use App\Services\Analysis\CohortOverlapService;
 use App\Services\Cohort\CohortGenerationService;
 use App\Services\Cohort\CohortSqlCompiler;
+use App\Services\Cohort\CohortWriteReservation;
 use App\Services\Cohort\Schema\CohortExpressionSchema;
 use App\Services\Solr\CohortSearchService;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * @group Cohort Definitions
@@ -457,12 +459,12 @@ class CohortDefinitionController extends Controller
             $source = Source::with('daimons')->findOrFail($validated['source_id']);
 
             // Create the generation record in Queued status
-            $generation = CohortGeneration::create([
+            $generation = CohortWriteReservation::guard($source->id, [$cohortDefinition->id], fn () => CohortGeneration::create([
                 'cohort_definition_id' => $cohortDefinition->id,
                 'source_id' => $source->id,
                 'status' => ExecutionStatus::Queued,
                 'started_at' => now(),
-            ]);
+            ]));
 
             // Dispatch the job
             GenerateCohortJob::dispatch($cohortDefinition, $source);
@@ -471,6 +473,8 @@ class CohortDefinitionController extends Controller
                 'data' => $generation,
                 'message' => 'Cohort generation queued.',
             ], 202);
+        } catch (ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
         } catch (\Throwable $e) {
             return $this->errorResponse('Failed to queue cohort generation', $e);
         }

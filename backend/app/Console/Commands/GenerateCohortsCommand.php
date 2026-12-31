@@ -8,6 +8,7 @@ use App\Models\App\CohortDefinition;
 use App\Models\App\CohortGeneration;
 use App\Models\App\Source;
 use App\Models\User;
+use App\Services\Cohort\CohortWriteReservation;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -88,6 +89,11 @@ class GenerateCohortsCommand extends Command
             return 1;
         }
 
+        return CohortWriteReservation::guard($source->id, [], fn () => $this->generate($source));
+    }
+
+    private function generate(Source $source): int
+    {
         $cdmSchema = $source->getTableQualifier(DaimonType::CDM);
         $vocabSchema = $source->getTableQualifier(DaimonType::Vocabulary) ?? $cdmSchema;
         $resultsSchema = $source->getTableQualifier(DaimonType::Results);
@@ -151,19 +157,15 @@ class GenerateCohortsCommand extends Command
                 default => 0,
             };
 
-            // Record generation
-            CohortGeneration::updateOrCreate(
-                [
-                    'cohort_definition_id' => $cohortDefId,
-                    'source_id' => $source->id,
-                ],
-                [
-                    'status' => ExecutionStatus::Completed,
-                    'started_at' => now(),
-                    'completed_at' => now(),
-                    'person_count' => $count,
-                ],
-            );
+            // Never rewrite a historical run's generation.
+            CohortGeneration::create([
+                'cohort_definition_id' => $cohortDefId,
+                'source_id' => $source->id,
+                'status' => ExecutionStatus::Completed,
+                'started_at' => now(),
+                'completed_at' => now(),
+                'person_count' => $count,
+            ]);
 
             $this->info("  → {$count} subjects generated (cohort_definition_id={$cohortDefId})");
             $totalGenerated += $count;
