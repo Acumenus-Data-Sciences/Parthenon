@@ -29,7 +29,7 @@ class ScopeAllListFilterTest extends TestCase
             Permission::firstOrCreate(['name' => $p, 'guard_name' => 'web']);
         }
         // super-admin holds every permission in a seeded system; the list route requires this one.
-        Role::findByName('super-admin', 'web')->givePermissionTo('concept-sets.view');
+        Role::findByName('super-admin', 'web')->givePermissionTo(['concept-sets.view', 'cohorts.view']);
     }
 
     public function test_super_admin_with_scope_all_sees_all_users_draft_concept_sets(): void
