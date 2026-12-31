@@ -1,6 +1,6 @@
 ---
 doc_type: spec
-status: open
+status: accepted
 date: 2026-12-31
 owner: acumenus
 module: studies
@@ -20,7 +20,7 @@ related_prs:
 
 # Study execution evidence for each run
 
-**Proposal, not approved — for owner review.** This is the M0.8 design for M3.1 in the [definitive plan](../../plans/open/2026-12-31-parthenon-definitive-completion-plan.md). It follows [ADR-0020](../../decisions/adr/adr-0020-protocol-to-publication-pipeline.md). Review this contract before implementation. The definitive plan's D6 study window remains closed. All examples and proposed tests use synthetic data.
+**Approved by the owner on 2026-12-31 for implementation in branches** (`status: accepted`, not yet implemented). This approval does not authorize merging, schema rollout or production migration, or a live run on study 114 (D6 remains closed); deadlines, retry policy, and compute capacity remain open pending synthetic measurements. This is the M0.8 design for M3.1 in the [definitive plan](../../plans/open/2026-12-31-parthenon-definitive-completion-plan.md). It follows [ADR-0020](../../decisions/adr/adr-0020-protocol-to-publication-pipeline.md). All examples and proposed tests use synthetic data.
 
 ## What constitutes fresh evidence
 
@@ -141,13 +141,14 @@ A committed decision must remain readable from the study even if the audit servi
 
 ## Owner decisions and multi-site scope, 2026-12-31
 
-Claude recorded the owner's answers on 2026-12-31. This section supersedes the earlier single-source assumption, any-cleared summary rule, proposed alternatives and phase estimates. Phase 0 has its own [Python PR #391](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/391). Phase 2 remains required for GA under the existing M3.1 acceptance text. **Phase 1 implementation is unassigned. D6 remains closed.** No live study 114 run, schema rollout or production migration is authorized.
+Claude recorded the owner's answers on 2026-12-31. This section supersedes the earlier single-source assumption, any-cleared summary rule, proposed alternatives and phase estimates. Phase 0 has its own [Python PR #391](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/391). Phase 2 remains required for GA under the existing M3.1 acceptance text. On 2026-12-31 the owner approved this design for implementation in branches (Phase 1 assigned to Codex as slices 1a and 1b, then 1c–1f after lead review). **D6 remains closed.** No merging, schema rollout, production migration, or live study 114 run is authorized.
 
 ### Decisions in force
 
 | Topic | Decision |
 |---|---|
 | First release | Include both single-source and federated multi-site results. A complete local run alone cannot demonstrate multi-site support. |
+| Cross-site rule | The primary contrast must clear at every required site; one failing required site blocks the study-level result; no partial-site success. |
 | History | Null-run gate rows become read-only when a study adopts runs. Retain run evidence indefinitely, including unsuccessful runs. Keep legacy decisions visible and separate. |
 | S1 and S2 | Both design and phenotype approvals carry forward only on an exact match of digest and scope. Record approval provenance in each run. |
 | Decisions | The PI and lead statistician may decide gates. Super-admin may act only under a break-glass procedure with rationale and audit. Plain admin has no decision authority on runs. |
@@ -178,7 +179,7 @@ File references below use `d4f848d3a`. Both a **primary contrast** and a **prima
 6. **Bind synthesis and publication to eligible results.** A pooled result references the exact eligible site result IDs and digests, method, version and output digest. `backend/app/Services/Analysis/EvidenceSynthesisService.php:36-48` currently reads an array from mutable design JSON and requires at least two estimates. Require distinct eligible sites and the exact locked input set for a multi-site synthesis. Show the complete roster, exclusions, missing sites, failed contrasts, gate history and artifact provenance without exposing blinded estimates. Report site and pooled results independently.
 7. **Align the compute and reporting contracts.** `backend/config/studies.php:48-50`, `backend/app/Services/Studies/Gates/GateThresholdEvaluator.php:106-112` and `darkstar/R/calibration.R:18-19,77-89` currently default to five controls. Pass the frozen minimum through `backend/app/Services/Analysis/EstimationService.php:80-93` and `darkstar/api/estimation.R:354-366`, which currently calls calibration with no explicit minimum. Require actual calibration for each intended outcome even when the outer status is completed. `backend/app/Support/EstimationResultNormalizer.php:24-25,109-128,142-146` adjusts all rows of each list it receives. For run evidence use the declared primary and secondary identifiers and complete secondary family. Do not recompute a smaller family from a filtered page, subset of successful sites or display order.
 
-**Federated choices still requiring a protocol rule.** The owner has chosen which contrast must pass. The rule for combining site decisions remains to be specified. Recommended for review is to require the primary at every required site and block the study summary if one fails. Any alternative site participation rule, pool eligibility, synthesis method, treatment of optional sites and the unit of secondary inference across sites must be explicit at lock. Distinguish pooled secondary hypotheses from site-level diagnostics so the same outcome is not counted twice. Proposed safeguards include checking informative controls at the level of each required calibration and forbidding borrowed counts from another site. None of these recommendations authorizes partial-site success.
+**Cross-site rule decided (2026-12-31).** The primary contrast must clear at every required site; one failing required site blocks the study-level result; no partial-site success. Remaining per-study protocol details — pool eligibility, synthesis method, treatment of optional sites and the unit of secondary inference across sites — must be explicit at lock. Distinguish pooled secondary hypotheses from site-level diagnostics so the same outcome is not counted twice. Proposed safeguards include checking informative controls at the level of each required calibration and forbidding borrowed counts from another site. None of these recommendations authorizes partial-site success.
 
 ### Revised scope and estimates
 
