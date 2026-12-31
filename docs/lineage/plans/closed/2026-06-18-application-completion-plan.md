@@ -1,12 +1,12 @@
 ---
 doc_type: plan
-status: open
+status: superseded
 date: 2026-06-18
 owner: acumenus
 module: platform
 lineage_anchor: true
 supersedes: []
-superseded_by: null
+superseded_by: docs/lineage/plans/closed/2026-06-21-remaining-53-collaborative-execution-plan.md
 related_code:
   - backend/app/Services/Analysis/EstimationService.php
   - backend/app/Services/Analysis/PredictionService.php
@@ -39,6 +39,28 @@ related_prs: []
 ---
 
 # Parthenon Application Completion Plan
+
+> **Closed 2026-12-31 — superseded.** This plan was last edited 2026-06-21 and
+> stopped driving work after that date. Final state: **125 of 178 checklist items
+> complete, 53 open.** All 53 open items are carried, item by item, in
+> `docs/lineage/plans/closed/2026-06-21-remaining-53-collaborative-execution-plan.md`,
+> which was itself superseded the same day by
+> `docs/lineage/plans/open/2026-12-31-parthenon-definitive-completion-plan.md`,
+> the single tracker; nothing further is checked off here.
+>
+> The body below is preserved as the audit and work record. Read it with these
+> known inconsistencies in mind:
+>
+> - The reconciliation note says "76 of 178" and "~118/178"; the checkboxes count
+>   125 / 53.
+> - Lint-warning counts appear as 33, 34 and 42; 33 was the last recorded figure.
+> - The Findings table still calls `FhirExportPage.tsx` a "coming soon"
+>   placeholder; Phase 4 is correct that the page consumes the `$export` backend.
+> - Three parent items are checked over open children: the FHIR export backend
+>   (audit logging, retention and cancel open), chunk reduction ("justified", with
+>   all sub-items open) and the operator runbook (its acceptance line is open).
+> - Phase 4 lists anonymizer/SciSpaCy readiness checks as open while Phase 8
+>   checks them off; `sidecars:readiness` does probe both.
 
 This plan records the unfinished work found during a deep completion audit on
 2026-06-18. It is intentionally broad: Parthenon now spans Laravel APIs,
