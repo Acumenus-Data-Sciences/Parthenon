@@ -58,7 +58,7 @@ class RolePermissionSeeder extends Seeder
         'jobs' => ['view', 'cancel'],
 
         // ── Patient profiles ──────────────────────────────────────────────
-        'profiles' => ['view'],
+        'profiles' => ['view', 'export'],
 
         // ── System administration ─────────────────────────────────────────
         'system' => ['view-horizon', 'view-logs', 'manage-config'],
@@ -114,6 +114,7 @@ class RolePermissionSeeder extends Seeder
             'permissions.view', 'permissions.assign',
             'auth-providers.view', 'auth-providers.configure',
             'sources.view', 'sources.create', 'sources.edit', 'sources.delete',
+            'profiles.export',
             'jobs.view', 'jobs.cancel',
             'system.view-horizon', 'system.view-logs', 'system.manage-config',
             'gis.view', 'gis.load-data', 'gis.import', 'gis.import.manage',
@@ -138,7 +139,7 @@ class RolePermissionSeeder extends Seeder
             'analyses.view', 'analyses.create', 'analyses.edit', 'analyses.run',
             'studies.view', 'studies.create', 'studies.edit', 'studies.execute',
             'data-quality.view',
-            'profiles.view',
+            'profiles.view', 'profiles.export',
             'sources.view',
             'jobs.view',
             'gis.view', 'gis.import',
@@ -162,6 +163,7 @@ class RolePermissionSeeder extends Seeder
             'mapping.view', 'mapping.review', 'mapping.override', 'mapping.approve',
             'vocabulary.view', 'vocabulary.manage',
             'data-quality.view', 'data-quality.run', 'data-quality.delete',
+            'profiles.export',
             'jobs.view', 'jobs.cancel',
             'cohorts.view',
             'care-bundles.view', 'care-bundles.materialize',

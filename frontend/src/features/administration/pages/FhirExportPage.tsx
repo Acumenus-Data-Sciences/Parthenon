@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, Loader2, PackageOpen } from "lucide-react";
+import { Download, Loader2, PackageOpen, Trash2, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { HelpButton } from "@/features/help";
 import { useSources } from "@/features/data-sources/hooks/useSources";
@@ -8,6 +8,7 @@ import {
   type FhirResourceType,
 } from "../api/fhirExportApi";
 import {
+  useCancelFhirExport,
   useDownloadFhirExportFile,
   useFhirExportStatus,
   useStartFhirExport,
@@ -27,6 +28,14 @@ const L = {
   download: "Download",
   noSource: "Select a data source to start an export.",
   failed: "Export failed",
+  cancel: "Cancel export",
+  cancelling: "Cancelling…",
+  deleteFiles: "Delete files now",
+  deleting: "Deleting…",
+  cancelled: "This export was cancelled. No files were kept.",
+  expired: "This export has expired and its files were deleted.",
+  expires: "Files are deleted automatically on",
+  actionFailed: "The request could not be completed. Try again.",
 } as const;
 
 const STATUS_STYLES: Record<string, string> = {
@@ -34,6 +43,8 @@ const STATUS_STYLES: Record<string, string> = {
   processing: "bg-accent/20 text-accent",
   completed: "bg-success/20 text-success",
   failed: "bg-critical/20 text-critical",
+  cancelled: "bg-surface-elevated text-text-muted",
+  expired: "bg-surface-elevated text-text-muted",
 };
 
 export default function FhirExportPage() {
@@ -41,6 +52,7 @@ export default function FhirExportPage() {
   const { data: sources } = useSources();
   const startExport = useStartFhirExport();
   const downloadFile = useDownloadFhirExportFile();
+  const cancelExport = useCancelFhirExport();
 
   const [sourceId, setSourceId] = useState<number | "">("");
   const [selectedTypes, setSelectedTypes] = useState<FhirResourceType[]>([
@@ -50,6 +62,7 @@ export default function FhirExportPage() {
   const [jobId, setJobId] = useState<string | null>(null);
 
   const { data: job } = useFhirExportStatus(jobId);
+  const isActive = job?.status === "pending" || job?.status === "processing";
 
   const toggleType = (type: FhirResourceType) => {
     setSelectedTypes((prev) =>
@@ -174,10 +187,45 @@ export default function FhirExportPage() {
             >
               {job.status}
             </span>
-            {(job.status === "pending" || job.status === "processing") && (
-              <Loader2 size={14} className="animate-spin text-accent" />
+            {isActive && <Loader2 size={14} className="animate-spin text-accent" />}
+            {isActive && (
+              <button
+                type="button"
+                onClick={() => cancelExport.mutate(job.id)}
+                disabled={cancelExport.isPending}
+                className="ml-auto flex items-center gap-1 text-xs text-critical hover:underline disabled:opacity-50"
+              >
+                <XCircle size={14} />
+                {cancelExport.isPending ? L.cancelling : L.cancel}
+              </button>
+            )}
+            {job.status === "completed" && (
+              <button
+                type="button"
+                onClick={() => cancelExport.mutate(job.id)}
+                disabled={cancelExport.isPending}
+                className="ml-auto flex items-center gap-1 text-xs text-critical hover:underline disabled:opacity-50"
+              >
+                <Trash2 size={14} />
+                {cancelExport.isPending ? L.deleting : L.deleteFiles}
+              </button>
             )}
           </div>
+
+          {cancelExport.isError && (
+            <p className="text-xs text-critical">{L.actionFailed}</p>
+          )}
+          {job.status === "cancelled" && (
+            <p className="text-xs text-text-muted">{L.cancelled}</p>
+          )}
+          {job.status === "expired" && (
+            <p className="text-xs text-text-muted">{L.expired}</p>
+          )}
+          {job.status === "completed" && job.expires_at && (
+            <p className="text-xs text-text-muted">
+              {L.expires} {new Date(job.expires_at).toLocaleString()}.
+            </p>
+          )}
 
           {job.status === "failed" && job.error_message && (
             <p className="text-xs text-critical">
