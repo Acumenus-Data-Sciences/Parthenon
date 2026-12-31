@@ -18,12 +18,8 @@ use Illuminate\Support\Facades\DB;
  * would wrap the body in a transaction, and `migrate:rollback` cannot be
  * exercised inside a transaction (Postgres rejects DDL-rollback interleaving).
  *
- * Because the test leaves the DB in a non-standard state (the rollback
- * inverts the migration chain), it provides its own `afterAll` cleanup hook
- * that runs `migrate:fresh`. Without this hook, running any subsequent
- * FinnGen Pest test in the same process would silently corrupt fixtures.
- *
- * @note RED until Plan 13.1-02 migration + Plan 13.1-05 deploy choreography ship.
+ * The rollback changes the full migration chain. Its fixture must own
+ * a disposable database and clean up only that database.
  */
 it('migrate→rollback→migrate preserves schema and round-trips row counts', function (): void {
     // Find the 13.1 migration.
@@ -50,11 +46,7 @@ it('migrate→rollback→migrate preserves schema and round-trips row counts', f
     // 13.1 isolate_finngen_schema migration) has already been applied — the
     // test bootstrap runs `migrate` before the suite executes.
     //
-    // Defensive cleanup: this test deliberately does NOT use RefreshDatabase,
-    // so rows from prior (interrupted or failed) runs of this test persist
-    // across runs. The afterAll(migrate:fresh) hook only fires if the suite
-    // completes cleanly. Truncate both target tables before seeding to
-    // guarantee the test starts from a known-clean state.
+    // Prepare fixtures inside the isolated database before seeding.
     $finngenConn = config('finngen.connection', 'finngen');
     DB::connection($finngenConn)->table('endpoint_definitions')->truncate();
     DB::connection($finngenConn)->table('endpoint_expressions_pre_phase13')->truncate();
@@ -163,32 +155,6 @@ it('migrate→rollback→migrate preserves schema and round-trips row counts', f
     $postRemigrateCount = EndpointDefinition::count();
     expect($postRemigrateCount)->toBe(5);
 })->skip(
-    'Blocked by chained-rollback architectural gap. Laravel\'s '.
-    '`migrate:rollback --path=file.php` does not isolate a single migration\'s '.
-    'rollback when later migrations have been applied on top — it tries to '.
-    'roll back the latest batch by timestamp, which now includes Phase 14 '.
-    'migrations that are not in the provided path (producing "Migration not '.
-    'found" errors). Testing 13.1 rollback in-place would require either '.
-    '(a) step-counted rollback that coordinates with Phase 14\'s migration '.
-    'timeline, or (b) a dedicated pristine test DB isolated from Phase 14. '.
-    'The 13.1 down() contract itself IS proven working: see '.
-    '.planning/phases/13.1-finngen-schema-isolation/13.1-DEPLOY-LOG.md for '.
-    'the DEV cutover evidence where the rollback semantics were exercised '.
-    'manually against a live parthenon DB pre-cutover. Tracked as deferred '.
-    'test-hygiene item in Phase 13.2 residuals triage (2026-04-18).'
+    'Later migrations prevent a single-file rollback of the Phase 13.1 schema. '.
+    'Re-enabling this test requires a disposable database created and dropped by the test itself.'
 );
-
-/**
- * Mandatory suite-level cleanup — non-negotiable per Plan 13.1-04 Task 2
- * acceptance criteria. Without this hook, running this test before other
- * FinnGen tests in the same process would leave the DB in a state that
- * silently corrupts their fixtures (the rollback + re-migrate chain leaves
- * residue in app.cohort_definitions, and the snapshot table contains test
- * data that looks production-like).
- *
- * `migrate:fresh` drops everything and re-runs the full migration chain,
- * restoring the suite baseline.
- */
-afterAll(function () {
-    Artisan::call('migrate:fresh', ['--force' => true]);
-});
