@@ -28,6 +28,38 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 11:17 UTC — M2.1 screenshot handoff & M4.7 mobile-sidebar finding; M0.5 clean FinnGen rerun
+
+- **M2.1 (Source Profiler comparison):** In progress (no PR opened yet;
+  unchecked in the plan).
+  - **Independently verified (`antigravity:9bf188ae`, 11:16 UTC):** All 6
+    screenshot PNGs exist in `/tmp/parthenon-b20e65b3-4raTgPBt/` —
+    `profiler-{comparison,distribution,history,two-sources}.png` (`1480×960`,
+    123–125 KB each) and `profiler-{mobile,mobile-fields}.png` (`390×844`,
+    50–53 KB each), alongside additional locale captures
+    `profiler-{ar,fr-FR}.png` (`390×844`).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `39a07b8b-89c2-4e3b-8ac5-e688bfacf761`):**
+    - Playwright ran against a local production-format build with synthetic data
+      using real Laravel controller responses generated in a rolled-back
+      transaction on an internal-only disposable PostgreSQL service.
+    - All five groups, swapping, and all three pairing paths passed across
+      `1480×960`, `1000×1024`, `390×844`, and `360×780`, with zero overflow
+      inside the comparison panel.
+    - M2.1 uses the existing `Modal` for the picker on phones and stack-layout
+      data rows; no edits made to global layout files.
+  - **Logged follow-up finding under M4.7 (Responsive screenshots / mobile
+    layout):** At `390px` viewport width, the existing global app sidebar
+    defaults to `260px`, leaving only `69px` of usable page content and clipping
+    the parent nav/header; global navigation remains open for M4.7.
+- **M0.5 (PR #387) addendum:**
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr list`):** PR
+    [#387](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/387) updated
+    at `11:14:20 UTC`.
+  - **Operator report (`codex:b20e65b3`):** Fresh private rerun of standalone
+    FinnGen after recreating only the disposable test services passed `454`,
+    skipped `17`, at `89.3%` coverage vs `80%` threshold; PR #387 body updated.
+
 ### 11:12 UTC — M0.5 PR #387 READY for owner review (16/16 checks green); M4.4 flake logged
 
 - **M0.5 (One test set):** Status **PR ready for owner review** (remains
