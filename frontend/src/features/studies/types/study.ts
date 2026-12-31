@@ -71,6 +71,7 @@ export interface StudyAnalysisEntry {
   analysis?: {
     id: number;
     name: string;
+    design_json?: Record<string, unknown> | null;
     latest_execution?: AnalysisExecution | null;
   };
 }
@@ -474,6 +475,8 @@ export interface StudyDesignAsset {
 
 export interface StudyDesignReadiness {
   ready: boolean;
+  execution_contract_errors?: Record<string, string[]>;
+  execution_contract_sha256?: string | null;
   status?: string;
   can_lock?: boolean;
   locked?: boolean;

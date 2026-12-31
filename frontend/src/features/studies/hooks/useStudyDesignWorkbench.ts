@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { buildStudyDesignGuidance } from "../components/studyDesignGuidance";
+import { currentReadiness, type ReviewDraft } from "../components/workbench/studyExecutionContract";
 import {
   cohortDraftPayload,
   conceptDraftPayload,
@@ -83,9 +84,10 @@ export function useStudyDesignWorkbench(study: Study) {
   const [protocolImportStartedAt, setProtocolImportStartedAt] = useState<number | null>(null);
   const [protocolImportCompletedAt, setProtocolImportCompletedAt] = useState<number | null>(null);
   const [protocolImportFailedAt, setProtocolImportFailedAt] = useState<number | null>(null);
-  const [lockConfirmOpen, setLockConfirmOpen] = useState(false);
+  const [lockConfirmation, setLockConfirmation] = useState<{ id: number; updatedAt: string } | null>(null);
   const [lockGateMessage, setLockGateMessage] = useState<string | null>(null);
   const [intentReviewDirty, setIntentReviewDirty] = useState(false);
+  const [executionDraft, setExecutionDraft] = useState<ReviewDraft | null>(null);
   const [dismissedError, setDismissedError] = useState<unknown>(null);
 
   // ---------------------------------------------------------------------
@@ -437,12 +439,20 @@ export function useStudyDesignWorkbench(study: Study) {
     materializeAnalysisPlan.mutate({ slug, sessionId: selectedSession.id, assetId: asset.id });
   };
 
+  const review = executionDraft?.versionId === selectedVersion?.id ? executionDraft : null;
+  const lockEditsPending = review !== null || updateVersion.isPending;
+  // A late readiness response must never open or confirm a different revision.
+  const lockConfirmOpen = !!selectedVersion && lockConfirmation?.id === selectedVersion.id
+    && lockConfirmation.updatedAt === selectedVersion.updated_at;
+  const setLockConfirmOpen = (open: boolean) => setLockConfirmation(
+    open && selectedVersion ? { id: selectedVersion.id, updatedAt: selectedVersion.updated_at } : null,
+  );
   const handleLockVersionRequest = async () => {
-    if (!selectedSession || !selectedVersion) return;
+    if (!selectedSession || !selectedVersion || lockEditsPending) return;
     setLockGateMessage(null);
     // Refetch readiness so we lock against current state, not stale cache.
-    const fresh = (await lockReadinessQuery.refetch()).data;
-    if (!fresh || fresh.can_lock !== true || fresh.locked === true) {
+    const fresh = currentReadiness(await lockReadinessQuery.refetch());
+    if (fresh?.can_lock !== true || fresh.locked === true) {
       setLockGateMessage(
         fresh?.locked
           ? t("studies.workbench.messages.alreadyLocked")
@@ -454,7 +464,8 @@ export function useStudyDesignWorkbench(study: Study) {
   };
 
   const handleConfirmLock = () => {
-    if (!selectedSession || !selectedVersion) return;
+    const verdict = currentReadiness(lockReadinessQuery);
+    if (!lockConfirmOpen || !selectedSession || !selectedVersion || lockEditsPending || verdict?.can_lock !== true || verdict.locked) return;
     const close = () => setLockConfirmOpen(false);
     lockDesignVersion.mutate(
       {
@@ -478,6 +489,8 @@ export function useStudyDesignWorkbench(study: Study) {
           if (status === 409) {
             setLockGateMessage(t("studies.workbench.messages.lockConflict"));
             void lockReadinessQuery.refetch();
+          } else if (status === 422) {
+            void lockReadinessQuery.refetch();
           }
         },
       },
@@ -485,13 +498,15 @@ export function useStudyDesignWorkbench(study: Study) {
   };
 
   const confirmDiscardIfDirty = () =>
-    !intentReviewDirty || window.confirm(t("studies.workbench.confirmDiscardEdits"));
+    (!intentReviewDirty && !review) || window.confirm(t("studies.workbench.confirmDiscardEdits"));
 
   // Returns true when the switch happened, false when the user cancelled the
   // unsaved-edits confirm. Callers (e.g. the version popover) use this to only
   // dismiss after a successful switch.
   const guardedSetSelectedVersion = (id: number): boolean => {
     if (!confirmDiscardIfDirty()) return false;
+    setLockConfirmation(null);
+    setExecutionDraft(null);
     setSelectedVersionId(id);
     setIntentReviewDirty(false);
     return true;
@@ -499,6 +514,8 @@ export function useStudyDesignWorkbench(study: Study) {
 
   const guardedSelectSession = (id: number) => {
     if (!confirmDiscardIfDirty()) return;
+    setLockConfirmation(null);
+    setExecutionDraft(null);
     setSelectedSessionId(id);
     setSelectedVersionId(null);
     setIntentReviewDirty(false);
@@ -542,6 +559,9 @@ export function useStudyDesignWorkbench(study: Study) {
     lockConfirmOpen,
     setLockConfirmOpen,
     lockGateMessage,
+    lockEditsPending,
+    executionDraft: review,
+    setExecutionDraft,
     setIntentReviewDirty,
     // refs
     protocolInputRef,
