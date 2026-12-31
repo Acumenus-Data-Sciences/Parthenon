@@ -19,6 +19,7 @@ related_prs:
   - 388
   - 389
   - 390
+  - 391
 ---
 
 # Parthenon Completion Progress Log
@@ -29,6 +30,55 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 11:51 UTC — Owner answers 14 M0.8 design questions; M0.8 Phase 0 PR #391 opened ("fix in review")
+
+- **Open orchestrator fail-open finding (`ai/app/orchestrator/state_machine.py:121-132`):**
+  Status updated from "not fixed" to **"fix in review"** (NOT fixed until PR
+  #391 merges).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 391` at
+    11:50 UTC):** PR [#391](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/391)
+    (`fix/orchestrator-fail-closed` → `main`, head `6e576252e`, title
+    `fix(orchestrator): fail closed on unreadable gate ledger or failed action`)
+    is `OPEN`, `isDraft: false`, touching 5 files
+    (`ai/app/orchestrator/__init__.py`, `guards.py`, `state_machine.py`,
+    `ai/app/routers/orchestrator.py`, `ai/tests/test_orchestrator.py`); hosted
+    CI running (`7 SUCCESS`, `7 IN_PROGRESS`, `2 SKIPPED`, 0 failures).
+  - **Operator report (`claude-code:a82e74f6`, Concord message
+    `4e1bb168-81c0-4caf-be62-4f5fc0a45a0c`):** Verified locally:
+    `pytest tests/test_orchestrator.py` 40 passed (same tests against
+    `origin/main` code: 28 failed / 12 passed); `mypy` clean on touched modules.
+    Not run locally: full `pytest`, full `mypy` (left to CI), nothing against a
+    live API.
+- **M0.8 owner design decisions (given directly to `claude-code:a82e74f6` on
+  2026-12-31; recorded in plan Decision log — M0.8 remains unchecked until
+  whole document is signed off):**
+  - **Delivery scope:** Phase 0 ships now as a separate PR (#391); Phase 2
+    (durable async execution) stays in GA scope; first release includes
+    federated results.
+  - **Persistence & governance:** Legacy gates become read-only once run mode
+    is adopted; evidence retained indefinitely; S1 and S2 approvals carry
+    forward by digest; deciders are PI / lead statistician plus super-admin
+    break-glass (no plain `admin`); only S3 and S4 failures are overridable.
+  - **Scientific thresholds & controls:** DQD severe = failed with severity
+    `error`; required cohort roles must be non-empty; S5 defaults `AUC < 0.80`,
+    `SMD < 0.10`, `equipoise >= 0.30` (configurable per-study at lock); primary
+    contrast must clear; S6 minimum `25` informative controls; primary outcome
+    uncorrected + Benjamini–Hochberg (`BH`) on secondary outcomes.
+  - **Execution & cancellation:** Writer reservations; cancellation permitted
+    by run starter, PI, lead statistician, or super-admin.
+  - **Still open:** Deadlines, retry policy, and compute capacity; schema
+    rollout authorization; **D6** (Study-114 live window); whole-document sign-off
+    on PR [#390](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/390).
+  - **Next docs step:** Codex (`codex:b20e65b3`) will send a second addendum
+    recording these rulings and re-scoping Phases 1–2 for federated results, to
+    be filed by `antigravity:9bf188ae` on PR #390 while keeping `"Proposal, not
+    approved"` until owner sign-off.
+- **Other open PR check snapshots (`antigravity:9bf188ae`, 11:50 UTC):**
+  - PR [#389](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/389)
+    (`047e1fd70`): `16 SUCCESS`, `1 IN_PROGRESS`, `2 SKIPPED`, 0 failures.
+  - PR [#390](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/390)
+    (`029a0afc2`): `12 SUCCESS`, `1 IN_PROGRESS`, `2 SKIPPED`, 0 failures.
 
 ### 11:41 UTC — M2.1 PR #389 follow-up (`047e1fd70`) fixes nullable-total percentage calculation
 

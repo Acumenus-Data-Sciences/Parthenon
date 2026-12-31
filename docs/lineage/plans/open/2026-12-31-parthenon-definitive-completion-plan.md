@@ -310,6 +310,18 @@ Decision log:
   is the single operator for the recovery), D4 as recommended, and D10. D2, D3
   and D5 to D8 stand as recommendations until confirmed; D9 and D11 remain at
   their full-scope defaults.
+- 2026-12-31 (M0.8 design answers, given directly to `claude-code:a82e74f6`):
+  Phase 0 ships now as a separate PR (#391); Phase 2 stays in GA scope; first
+  release includes federated results; legacy gates read-only; evidence kept
+  indefinitely; S1+S2 approvals carry forward by digest; deciders are PI/lead
+  statistician plus super-admin break-glass (no plain admin); only S3 and S4
+  failures overridable; DQD severe = failed with severity `error`; required
+  cohort roles non-empty; S5 defaults `AUC < 0.80`, `SMD < 0.10`,
+  `equipoise >= 0.30` (per-study at lock); primary contrast must clear; S6
+  minimum 25 informative controls; primary uncorrected + BH on secondary
+  outcomes; writer reservations; cancel by starter, PI, lead statistician, or
+  super-admin. Still open: deadlines, retry policy, compute capacity, schema
+  rollout, D6, and owner sign-off on the complete M0.8 document (PR #390).
 
 ## Ownership and working rules
 
