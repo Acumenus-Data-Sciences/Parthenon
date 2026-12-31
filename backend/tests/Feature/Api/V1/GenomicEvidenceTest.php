@@ -7,8 +7,16 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['investigations.view', 'investigations.create'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 it('queries open targets via proxy', function () {
     Http::fake([

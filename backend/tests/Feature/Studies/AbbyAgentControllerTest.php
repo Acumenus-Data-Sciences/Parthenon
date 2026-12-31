@@ -5,8 +5,16 @@ use App\Models\App\Study;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['studies.view', 'studies.edit'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 it('starts a abby agent session for a study collaborator and calls the AI harness', function () {
     Http::fake(['*/agent/sessions' => Http::response(['ok' => true], 200)]);

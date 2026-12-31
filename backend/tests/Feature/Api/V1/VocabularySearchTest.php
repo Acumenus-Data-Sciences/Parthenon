@@ -3,8 +3,16 @@
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['vocabulary.view'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 beforeEach(function () {
     // Seed minimal vocab data if the concept table is empty (CI environment).

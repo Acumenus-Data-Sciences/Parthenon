@@ -14,8 +14,16 @@ use App\Models\Results\AchillesHeelRun;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Queue;
+use Spatie\Permission\Models\Permission;
 
 uses(DatabaseTransactions::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['jobs.view', 'jobs.cancel'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 it('lists analysis execution jobs for the authenticated user', function () {
     $user = User::factory()->create()->givePermissionTo(['jobs.view', 'jobs.cancel']);

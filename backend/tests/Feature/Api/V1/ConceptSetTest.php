@@ -3,8 +3,16 @@
 use App\Models\App\ConceptSet;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['concept-sets.view', 'concept-sets.create'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 it('requires authentication to list concept sets', function () {
     $this->getJson('/api/v1/concept-sets')

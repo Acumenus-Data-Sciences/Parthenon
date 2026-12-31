@@ -6,8 +6,16 @@ use App\Models\App\InvestigationVersion;
 use App\Models\User;
 use App\Services\Investigation\InvestigationExportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['investigations.view', 'investigations.create'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 // ── Export JSON ───────────────────────────────────────────────────────────────
 

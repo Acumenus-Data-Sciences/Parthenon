@@ -3,8 +3,16 @@
 use App\Models\App\Investigation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['investigations.view', 'investigations.create'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 it('creates an investigation', function () {
     $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);

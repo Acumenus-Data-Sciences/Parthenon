@@ -7,8 +7,16 @@ use App\Models\App\Source;
 use App\Models\User;
 use App\Services\Cohort\CohortGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
+
+// The routes under test require these permissions; a fresh database has none.
+beforeEach(function () {
+    foreach (['cohorts.view', 'cohorts.create', 'cohorts.generate'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+});
 
 /**
  * Minimal valid cohort expression (PascalCase keys per OHDSI Circe convention).
