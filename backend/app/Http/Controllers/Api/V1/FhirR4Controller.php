@@ -11,6 +11,7 @@ use App\Models\App\FhirExportJob;
 use App\Models\App\Source;
 use App\Models\User;
 use App\Services\Fhir\Export\FhirBundleAssembler;
+use App\Services\Fhir\Export\FhirExportLifecycle;
 use App\Services\Fhir\Export\OmopToFhirService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,7 @@ class FhirR4Controller extends Controller
 
     public function __construct(
         private readonly OmopToFhirService $service,
+        private readonly FhirExportLifecycle $exports,
     ) {}
 
     /**
@@ -155,6 +157,11 @@ class FhirR4Controller extends Controller
             'user_id' => $user->id,
         ]);
 
+        $this->exports->record('fhir.export.start', $job, $request, [
+            'resource_types' => $job->resource_types,
+            'patient_id_count' => count($job->patient_ids ?? []),
+        ]);
+
         RunFhirExportJob::dispatch($job->id);
 
         return response()->json([
@@ -180,8 +187,53 @@ class FhirR4Controller extends Controller
             'files' => $job->files,
             'started_at' => $job->started_at?->toIso8601String(),
             'finished_at' => $job->finished_at?->toIso8601String(),
+            'expires_at' => $this->exports->effectiveExpiry($job)?->toIso8601String(),
+            'cancelled_at' => $job->cancelled_at?->toIso8601String(),
             'error_message' => $job->error_message,
         ]);
+    }
+
+    /**
+     * Cancel a running export, or delete the files of a finished one.
+     *
+     * Follows the FHIR Bulk Data "delete request": a queued or running export
+     * is marked cancelled and stops at its next batch; a completed export has
+     * its files deleted immediately instead of waiting for retention.
+     */
+    public function cancelExport(Request $request, string $id): JsonResponse
+    {
+        $job = FhirExportJob::findOrFail($id);
+        $this->authorizeExportJob($request, $job);
+        $user = $this->authenticatedUser($request);
+
+        if ($job->isActive()) {
+            // Conditional update so a job that finished in the meantime is
+            // not overwritten back to cancelled.
+            $cancelled = FhirExportJob::query()
+                ->whereKey($job->id)
+                ->whereIn('status', [FhirExportJob::STATUS_PENDING, FhirExportJob::STATUS_PROCESSING])
+                ->update([
+                    'status' => FhirExportJob::STATUS_CANCELLED,
+                    'cancelled_at' => now(),
+                    'cancelled_by' => $user->id,
+                ]);
+            $job->refresh();
+
+            if ($cancelled === 1) {
+                $this->exports->record('fhir.export.cancel', $job, $request);
+
+                return response()->json(['id' => $job->id, 'status' => $job->status], 202);
+            }
+        }
+
+        if ($job->status === FhirExportJob::STATUS_COMPLETED) {
+            $this->exports->expire($job, 'deleted_by_user', $request);
+
+            return response()->json(['id' => $job->id, 'status' => $job->status], 202);
+        }
+
+        // Already cancelled, expired or failed: nothing left to stop or delete.
+        return response()->json(['id' => $job->id, 'status' => $job->status], 200);
     }
 
     /**
@@ -191,6 +243,9 @@ class FhirR4Controller extends Controller
     {
         $job = FhirExportJob::findOrFail($id);
         $this->authorizeExportJob($request, $job);
+
+        abort_if($this->exports->isExpired($job), 410, 'This export has expired and its files were deleted.');
+        abort_unless($job->status === FhirExportJob::STATUS_COMPLETED, 404, 'Export file not found');
 
         $entry = $this->exportFileEntry($job, $file);
         if ($entry === null) {
@@ -202,6 +257,11 @@ class FhirR4Controller extends Controller
         if (! Storage::disk('local')->exists($path)) {
             abort(404, 'Export file not found');
         }
+
+        $this->exports->record('fhir.export.download', $job, $request, [
+            'file' => $file,
+            'resource_count' => $entry['count'] ?? null,
+        ]);
 
         return Storage::disk('local')->download(
             $path,
@@ -222,7 +282,14 @@ class FhirR4Controller extends Controller
     {
         $user = $this->authenticatedUser($request);
 
-        abort_unless($job->user_id === $user->id || $user->hasRole('super-admin'), 403);
+        if ($job->user_id === $user->id || $user->hasRole('super-admin')) {
+            return;
+        }
+
+        // Someone reaching for another user's PHI export is worth a record.
+        $this->exports->record('fhir.export.access_denied', $job, $request, [], 'denied');
+
+        abort(403);
     }
 
     /**

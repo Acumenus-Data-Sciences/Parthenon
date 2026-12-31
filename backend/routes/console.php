@@ -60,3 +60,12 @@ Schedule::command('finngen:warm-endpoint-profiles --source=PANCREAS --since=14d'
     ->onFailure(function () {
         Log::error('finngen:warm-endpoint-profiles scheduled run failed.');
     });
+
+// Bulk FHIR exports are PHI at rest. Delete files past the retention window
+// (FHIR_EXPORT_RETENTION_DAYS, default 7) and mark those jobs expired.
+Schedule::command('fhir:prune-exports')
+    ->hourly()
+    ->withoutOverlapping()
+    ->onFailure(function () {
+        Log::error('fhir:prune-exports scheduled run failed.');
+    });

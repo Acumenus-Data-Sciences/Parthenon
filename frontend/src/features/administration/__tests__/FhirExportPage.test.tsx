@@ -81,4 +81,87 @@ describe("FhirExportPage", () => {
     await waitFor(() => expect(screen.getByText("Files")).toBeInTheDocument());
     expect(screen.getByText("Patient (3)")).toBeInTheDocument();
   });
+
+  it("cancels a running export and shows that no files were kept", async () => {
+    mock.onGet("/api/v1/sources").reply(200, [{ id: 1, source_name: "Test CDM" }]);
+    mock.onPost("/api/v1/fhir/$export").reply(202, { id: "job-2", status: "pending" });
+    const job = {
+      id: "job-2",
+      resource_types: ["Patient"],
+      files: null,
+      started_at: null,
+      finished_at: null,
+      expires_at: null,
+      cancelled_at: null,
+      error_message: null,
+    };
+    mock
+      .onGet("/api/v1/fhir/$export/job-2")
+      .replyOnce(200, { ...job, status: "processing" })
+      .onGet("/api/v1/fhir/$export/job-2")
+      .reply(200, { ...job, status: "cancelled" });
+    mock.onDelete("/api/v1/fhir/$export/job-2").reply(202, { id: "job-2", status: "cancelled" });
+
+    const client = makeClient();
+    render(
+      <Wrapper client={client}>
+        <FhirExportPage />
+      </Wrapper>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("Test CDM")).toBeInTheDocument(),
+    );
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
+    fireEvent.click(screen.getByText("Start export"));
+
+    await waitFor(() =>
+      expect(screen.getByText("Cancel export")).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByText("Cancel export"));
+
+    await waitFor(() => expect(mock.history.delete.length).toBe(1));
+    await waitFor(() =>
+      expect(
+        screen.getByText("This export was cancelled. No files were kept."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("Cancel export")).not.toBeInTheDocument();
+  });
+
+  it("tells the user when an export has expired and offers no download", async () => {
+    mock.onGet("/api/v1/sources").reply(200, [{ id: 1, source_name: "Test CDM" }]);
+    mock.onPost("/api/v1/fhir/$export").reply(202, { id: "job-3", status: "pending" });
+    mock.onGet("/api/v1/fhir/$export/job-3").reply(200, {
+      id: "job-3",
+      status: "expired",
+      resource_types: ["Patient"],
+      files: [{ resource_type: "Patient", url: "/x", count: 3 }],
+      started_at: null,
+      finished_at: null,
+      expires_at: "2026-12-01T00:00:00+00:00",
+      cancelled_at: null,
+      error_message: null,
+    });
+
+    const client = makeClient();
+    render(
+      <Wrapper client={client}>
+        <FhirExportPage />
+      </Wrapper>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("Test CDM")).toBeInTheDocument(),
+    );
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
+    fireEvent.click(screen.getByText("Start export"));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("This export has expired and its files were deleted."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("Download")).not.toBeInTheDocument();
+  });
 });

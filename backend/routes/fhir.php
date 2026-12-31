@@ -16,8 +16,12 @@ Route::middleware(['auth:sanctum', 'throttle:fhir'])->prefix('fhir')->group(func
         Route::get("{$type}/{id}", [FhirR4Controller::class, 'read'])->defaults('type', $type);
     }
 
-    // Bulk export
-    Route::post('$export', [FhirR4Controller::class, 'startExport']);
-    Route::get('$export/{id}', [FhirR4Controller::class, 'exportStatus']);
-    Route::get('$export/{id}/download/{file}', [FhirR4Controller::class, 'downloadExportFile']);
+    // Bulk export writes PHI to disk for download, so it needs its own
+    // permission on top of source visibility and job ownership.
+    Route::middleware('permission:profiles.export')->group(function () {
+        Route::post('$export', [FhirR4Controller::class, 'startExport']);
+        Route::get('$export/{id}', [FhirR4Controller::class, 'exportStatus']);
+        Route::delete('$export/{id}', [FhirR4Controller::class, 'cancelExport']);
+        Route::get('$export/{id}/download/{file}', [FhirR4Controller::class, 'downloadExportFile']);
+    });
 });

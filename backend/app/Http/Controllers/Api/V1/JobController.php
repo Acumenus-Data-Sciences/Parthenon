@@ -1016,11 +1016,12 @@ class JobController extends Controller
             $query->whereIn('status', $dbStatuses);
         }
 
-        return $query->get()->map(function (FhirExportJob $job) {
+        return $query->get()->map(function (FhirExportJob $job): array {
             $types = is_array($job->resource_types) ? implode(', ', $job->resource_types) : '';
             $normalized = $this->normalizeFhirExportStatus((string) $job->status);
 
-            return [
+            /** @var array<string, mixed> $row */
+            $row = [
                 'id' => $job->id,
                 'type' => 'fhir_export',
                 'name' => 'FHIR Export'.($types ? " — {$types}" : ''),
@@ -1035,6 +1036,8 @@ class JobController extends Controller
                 'log_output' => null,
                 'created_at' => $job->created_at?->toIso8601String(),
             ];
+
+            return $row;
         });
     }
 
@@ -1855,7 +1858,8 @@ class JobController extends Controller
     {
         return match ($status) {
             'processing' => 'running',
-            'completed' => 'completed',
+            // An expired export did finish; only its files are gone.
+            'completed', 'expired' => 'completed',
             'failed' => 'failed',
             'pending' => 'pending',
             default => $status,
