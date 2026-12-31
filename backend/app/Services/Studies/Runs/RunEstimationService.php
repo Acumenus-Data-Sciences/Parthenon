@@ -12,7 +12,6 @@ use App\Models\App\EstimationAnalysis;
 use App\Models\App\StudyRun;
 use App\Models\App\StudyRunItem;
 use App\Services\Analysis\EstimationService;
-use App\Services\Studies\Gates\GateThresholdEvaluator;
 use App\Services\Studies\Gates\RunGateKey;
 use App\Services\Studies\Gates\StudyRunGateService;
 use App\Support\Hashing\DefinitionHasher;
@@ -74,7 +73,7 @@ final readonly class RunEstimationService
             });
 
             $results[$key] = $this->estimation->executeReserved($item, $source);
-            $this->evidence->diagnostics($item, $results[$key]);
+            $this->evidence->diagnostics($item, $results[$key], $run->manifest_json['execution_contract']);
         }
 
         return $results;
@@ -88,10 +87,8 @@ final readonly class RunEstimationService
         RunEvidenceMismatch::check(count($results) === count($items), 'contrast results');
         $metrics = $passed = [];
         foreach ($items as $key => $item) {
-            $metrics[$key] = $this->evidence->diagnostics($item, $results[$key] ?? []);
-            $decision = GateThresholdEvaluator::evaluate(GateStage::StudyDiagnostics, $metrics[$key], $contract['s5']);
-            RunEvidenceMismatch::check($decision['complete'], 'S5 metrics');
-            $passed[$item->expected_input_json['contrast_key']] = $decision['status'] === GateStatus::Passed;
+            $metrics[$key] = $this->evidence->diagnostics($item, $results[$key] ?? [], $contract);
+            $passed[$item->expected_input_json['contrast_key']] = $metrics[$key]['eligible_outcome_ids'] !== [];
         }
 
         foreach ($items as $key => $item) {
@@ -110,7 +107,9 @@ final readonly class RunEstimationService
             $eligible = $passed[$contract['primary_contrast_key']] && $passed[$contrast];
             $this->items->complete($item, $metrics[$key] + [
                 'execution_result_digest' => $this->hash->hashExpression($blinded),
-                'calibration_artifact' => $eligible ? $this->evidence->calibrationArtifact($item, $results[$key]['calibration'] ?? null) : null,
+                'calibration_artifact' => $eligible
+                    ? $this->evidence->calibrationArtifact($item, $results[$key]['calibration'] ?? null, $metrics[$key]['eligible_outcome_ids'])
+                    : null,
             ]);
             $this->result($run, $item, 'diagnostic', null, ['blinded' => true], $metrics[$key]);
         }
@@ -137,8 +136,7 @@ final readonly class RunEstimationService
     public function calibrate(StudyRun $run): array
     {
         $contract = $run->manifest_json['execution_contract'];
-        $outcomes = array_column($contract['outcomes'], 'key', 'cohort_definition_id');
-        $eligible = $failed = $calibrations = $rows = $gateIds = [];
+        $eligible = $blinded = $calibrations = $rows = $gateIds = [];
         $sufficient = true;
         foreach ($this->verify($run) as $key => $item) {
             $contrast = $item->expected_input_json['contrast_key'];
@@ -146,9 +144,20 @@ final readonly class RunEstimationService
             $decision = $this->gates->find($run, $s5);
             RunEvidenceMismatch::check($decision !== null && $decision->decision === 'auto', 'S5 decision');
             $gateIds[$contrast] = $decision->id;
-            if ($decision->status === GateStatus::Failed) {
-                $failed[] = $contrast;
-
+            $assessment = $this->evidence->outcomeDiagnostics($contract, $item->expected_input_json['analysis']['study_analysis_id'],
+                $item->result_manifest_json['outcome_diagnostics'] ?? []);
+            $ids = $assessment['eligible_outcome_ids'];
+            RunEvidenceMismatch::check(($decision->getAttribute('metrics_json')['eligible_outcome_ids'] ?? null) === $ids
+                && $decision->status === ($ids === [] ? GateStatus::Failed : GateStatus::Passed), 'S5 outcome eligibility');
+            $outcomes = [];
+            foreach ($assessment['outcome_diagnostics'] as $row) {
+                if (in_array($row['outcome_id'], $ids, true)) {
+                    $outcomes[$row['outcome_id']] = $row['outcome_key'];
+                } else {
+                    $blinded[$contrast][$row['outcome_key']] = true;
+                }
+            }
+            if ($ids === []) {
                 continue;
             }
             $this->gates->assertMayRun($run, $s5);
@@ -160,7 +169,7 @@ final readonly class RunEstimationService
         }
 
         RunEvidenceMismatch::check(isset($eligible[$contract['primary_contrast_key']]), 'primary contrast cleared S5');
-        $adjusted = $sufficient ? RunCalibrationFamily::adjust($contract, $rows, $failed) : [];
+        $adjusted = $sufficient ? RunCalibrationFamily::adjust($contract, $rows, $blinded) : [];
         $family = $this->hash->hashExpression([$run->input_digest, $gateIds, $calibrations, $adjusted]);
 
         $keys = [];

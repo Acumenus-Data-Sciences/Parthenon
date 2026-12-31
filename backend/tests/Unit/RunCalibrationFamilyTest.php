@@ -34,9 +34,24 @@ it('corrects all calibrated secondaries together regardless of row order and exc
 
 it('keeps the full denominator when a secondary fails S5 and writes nothing for it', function () {
     unset($this->rows['other']);
-    $result = RunCalibrationFamily::adjust($this->contract, $this->rows, ['other']);
+    $result = RunCalibrationFamily::adjust($this->contract, $this->rows, ['other' => ['response' => true, 'safety' => true]]);
     expect($result)->not->toHaveKey('other')
         ->and($result['main']['safety']['calibrated_adjusted_p'])->toBe(.03);
+});
+
+it('keeps the full family for blinded pairs on otherwise eligible contrasts', function () {
+    unset($this->rows['main']['safety'], $this->rows['other']['safety']);
+    $blinded = ['main' => ['safety' => true], 'other' => ['safety' => true]];
+    $result = RunCalibrationFamily::adjust($this->contract, $this->rows, $blinded);
+    expect($result['main'])->toBe(['response' => ['calibrated_p' => .001]])
+        ->and($result['other'])->toHaveKeys(['response'])->not->toHaveKey('safety')
+        ->and($result['other']['response']['calibrated_adjusted_p'])->toBe(.09);
+});
+
+it('refuses a blinded primary, an undeclared exclusion or a calibrated effect for a blinded pair', function () {
+    foreach ([['main' => ['response' => true]], ['other' => ['missing' => true]], ['other' => ['safety' => true]]] as $bad) {
+        expect(fn () => RunCalibrationFamily::adjust($this->contract, $this->rows, $bad))->toThrow(RunEvidenceMismatch::class);
+    }
 });
 
 it('refuses to shrink or extend the family or treat missing evidence as a failed contrast', function () {
@@ -47,7 +62,7 @@ it('refuses to shrink or extend the family or treat missing evidence as a failed
     foreach ([$bad, $extra, ['main' => $this->rows['main']]] as $rows) {
         expect(fn () => RunCalibrationFamily::adjust($this->contract, $rows, []))->toThrow(RunEvidenceMismatch::class);
     }
-    expect(fn () => RunCalibrationFamily::adjust($this->contract, ['other' => $this->rows['other']], ['main']))
+    expect(fn () => RunCalibrationFamily::adjust($this->contract, ['other' => $this->rows['other']], ['main' => ['response' => true, 'safety' => true]]))
         ->toThrow(RunEvidenceMismatch::class);
 });
 
