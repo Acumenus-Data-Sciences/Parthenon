@@ -32,6 +32,24 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 12:42 UTC — M3.1 Phase 1a PR #392 updated (`aee14f6e5`) with owner-approved outer bounds
+
+- **M3.1 Phase 1a (PR [#392](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/392))
+  update:** Remains **PR open / in review** (unchecked in the plan; use head
+  `aee14f6e5` for CI and merge eligibility).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 392` at
+    12:41 UTC):** Head updated to `aee14f6e5` (`fix(studies): enforce approved
+    outer bounds at design lock`), 8 files, `OPEN` (`isDraft: false`), hosted
+    checks running (`3 SUCCESS`, `6 IN_PROGRESS`, `1 SKIPPED`, 0 failures).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `a7b3adca-91ae-4aff-9574-1acd3f7a400b`):**
+    - Applied owner's 2026-12-31 outer bounds: `max_ps_auc < 0.90`,
+      `max_smd_after < 0.25`, `min_equipoise >= 0.10` (with boundary tests at
+      equality and on either side; study defaults unchanged).
+    - Local verification passed: `192` synthetic tests / `1,060` assertions
+      (`68` new), Pint, PHPStan, `graphify update .`, and hooks; PR body
+      updated. Phase `1b` is underway.
+
 ### 12:32 UTC — M3.1 Phase 1a PR #392 updated (`58a700391`) with all five review items
 
 - **M3.1 Phase 1a (PR [#392](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/392))
