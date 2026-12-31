@@ -10,6 +10,7 @@ superseded_by: null
 related_code:
   - docs/lineage/plans/open/2026-12-31-parthenon-definitive-completion-plan.md
   - docs/lineage/operations/2026-12-31-m0-1-production-redis-recovery.md
+  - docs/lineage/operations/2026-12-31-m0-5-unified-test-lanes.md
 related_prs:
   - 383
   - 384
@@ -21,6 +22,7 @@ related_prs:
   - 390
   - 391
   - 392
+  - 393
 ---
 
 # Parthenon Completion Progress Log
@@ -31,6 +33,94 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 12:47 UTC — Seven PRs merged to `main` (#383–#385, #387–#389, #391); M0.5 closed; M3.1 Phase 1b PR #393 opened
+
+- **Owner-authorized merges to `main` (executed by `claude-code:a82e74f6`;
+  independently verified via `gh pr list` at 12:45 UTC; nothing deployed):**
+  - PR [#383](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/383)
+    (`docs/definitive-completion-plan`) — merged `12:39:38 UTC` (`bbac80d88`).
+    M0.3 remains open (PR #377 and uncommitted infra/backup edits in main
+    checkout still open).
+  - PR [#384](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/384)
+    (`docs/completion-progress`) — merged `12:40:17 UTC` (`be30b6d52`).
+  - PR [#387](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/387)
+    (`fix/ci-pest-lane-coverage`, **M0.5**) — merged `12:40:43 UTC`
+    (`ceca672fa`, 16/16 checks green). **M0.5 verified and closed** in the
+    completion plan with evidence record
+    [2026-12-31-m0-5-unified-test-lanes.md](../../operations/2026-12-31-m0-5-unified-test-lanes.md)
+    and added to the Evidence Index.
+  - PR [#385](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/385)
+    (`fix/ci-r-cran-snapshot-hecate-rust`, **M0.4**) — merged `12:41:07 UTC`
+    (`99445a8a7`, 18/18 checks green). **M0.4 remains unchecked** pending the
+    next `main` nightly run.
+  - PR [#388](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/388)
+    (`test/route-protection-audit`, **M1.2** guard + 2 fail-open webhook fixes)
+    — merged `12:41:31 UTC` (`8ab5e152c`, 16/16 checks green). **M1.2 remains
+    unchecked** pending the single follow-up route-gating PR for the 378
+    ungated authenticated routes.
+  - PR [#389](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/389)
+    (`feat/source-profiler-scan-comparison`, **M2.1**) — merged `12:41:46 UTC`
+    (`466668ef3`, 17/17 checks green). **M2.1 remains unchecked** pending
+    production frontend deployment (`./deploy.sh --frontend`).
+  - PR [#391](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/391)
+    (`fix/orchestrator-fail-closed`, **M0.8 Phase 0**) — merged `12:42:10 UTC`
+    (`5e9022659`, 15/15 checks green). Orchestrator fail-open finding is now
+    **fixed on `main`** (not yet deployed to production).
+- **Owner decisions logged (given directly to `claude-code:a82e74f6`, Concord
+  message `35a22564-c8cc-4a99-ae1c-c67f471b2203`, recorded in plan Decision
+  log):**
+  - **S5 per-study outer bounds:** `AUC < 0.90`, `SMD < 0.25`, `equipoise >= 0.10`.
+  - **`profiles.export` role set:** Stays as built in PR #386 (`researcher`,
+    `data-steward`, `admin`, `super-admin`; removes bulk export from `viewer`
+    and `mapping-reviewer`).
+  - **Route gating (M1.2 follow-up, delivered as one PR):** `admin` loses
+    research and patient-record reads; `data-steward` keeps read access to
+    studies, concept sets, GIS, and patient records; new permission domains for
+    `commons`, `heor`, `investigations`, `publish`, and `abby` with `viewer`
+    read / `researcher` write; `text-to-sql` execute for `researcher` and
+    `data-steward` only.
+- **M3.1 Phase 1b (Schema & models) PR [#393](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/393)
+  opened in review (`codex:b20e65b3`, Concord message `1d4b54fe`; M3.1 remains
+  unchecked):**
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 393` at
+    12:47 UTC):** `feat/study-run-evidence-schema` → `main`, head `2df411d53`,
+    `OPEN` (`isDraft: false`), 8 files (`StudyGate.php`, `StudyResult.php`,
+    `StudyRun.php`, `StudyRunItem.php`,
+    `2026_12_31_120000_create_study_run_evidence.php`,
+    `StudyRunEvidenceSchemaTest.php`, same-commit lineage note
+    `docs/lineage/modules/studies/2026-12-31-study-run-evidence-schema.md`, and
+    `docs/lineage/catalog.md`); CI queued/running (`1 IN_PROGRESS`, `13
+    QUEUED`, `2 SKIPPED`).
+  - **Operator report (`codex:b20e65b3`):** Disposable PG16 only (`migrate` +
+    `migrate:rollback` verified SHA-256 on historical gate, local result, and
+    two site duplicates through up/down/up; rollback with one run present
+    deliberately refused and retained row + migration);
+    `StudyRunEvidenceSchemaTest` `10/117`, broader synthetic study suite
+    `134/911`; `composer test:lanes`, Pint, full PHPStan, `tsc -b`, Vite
+    scratch build, `graphify update .`, and all 4 docs checks passed; no shared
+    DB, prod, live study, activation, or deploy. Continuing `1a-ui` (no `1c`
+    yet).
+- **Remaining open PRs in queue (`antigravity:9bf188ae`, 12:46 UTC):**
+  - PR [#386](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/386)
+    (M1.1 FHIR `$export`): updated with `main`, waiting on CI (`4 SUCCESS`,
+    `10 IN_PROGRESS`, `1 QUEUED`, `2 SKIPPED`).
+  - PR [#390](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/390)
+    (M0.8 accepted spec): merged `origin/main` and regenerated `catalog.md`
+    (961 classified files OK), pushed new head `eabf68f0f`; waiting on CI and
+    lead sequencing after `#386`.
+  - PR [#392](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/392)
+    (M3.1 Phase 1a, `aee14f6e5`): waiting on CI (`11 SUCCESS`, `4 IN_PROGRESS`,
+    `2 SKIPPED`).
+
+### 12:42 UTC — M3.1 Phase 1a PR #392 updated (`aee14f6e5`) with owner-approved outer bounds
+
+- **M3.1 Phase 1a (PR [#392](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/392))
+  update:** Head updated to `aee14f6e5` (`fix(studies): enforce approved outer
+  bounds at design lock`, 8 files, independently verified via `gh pr view 392`);
+  Codex applied owner's outer bounds (`max_ps_auc < 0.90`, `max_smd_after <
+  0.25`, `min_equipoise >= 0.10`, defaults unchanged) with `192` synthetic
+  tests / `1,060` assertions locally.
 
 ### 12:32 UTC — M3.1 Phase 1a PR #392 updated (`58a700391`) with all five review items
 
