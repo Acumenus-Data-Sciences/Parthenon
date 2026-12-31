@@ -122,12 +122,12 @@ S is under a day, M is one to three days, L is a week or more.
 
 ### M0. Restore and establish a true baseline
 
-- [ ] **0.1 Restore production.** Copy the Redis `appendonlydir` aside, run
+- [x] **0.1 Restore production.** Copy the Redis `appendonlydir` aside, run
   `redis-check-aof --fix` on the manifest, start the stack through
   `acumenus-app-stacks.service`, reconcile queued and in-flight jobs before
   unpausing workers, and confirm `/api/health` is 200 and Horizon is
   processing. Needs owner approval (D1): the fix truncates the damaged AOF
-  tail. [S]
+  tail. [S] — Verified 2026-12-31: [M0.1 evidence record](../../operations/2026-12-31-m0-1-production-redis-recovery.md).
 - [ ] **0.2 Make boot safe.** Decide the restart policy (D2) and commit it;
   make Redis start after an unclean shutdown without manual repair (it also
   happened in July); add an
@@ -310,6 +310,28 @@ Decision log:
   is the single operator for the recovery), D4 as recommended, and D10. D2, D3
   and D5 to D8 stand as recommendations until confirmed; D9 and D11 remain at
   their full-scope defaults.
+- 2026-12-31 (M0.8 design answers, given directly to `claude-code:a82e74f6`):
+  Phase 0 ships now as a separate PR (#391); Phase 2 stays in GA scope; first
+  release includes federated results; legacy gates read-only; evidence kept
+  indefinitely; S1+S2 approvals carry forward by digest; deciders are PI/lead
+  statistician plus super-admin break-glass (no plain admin); only S3 and S4
+  failures overridable; DQD severe = failed with severity `error`; required
+  cohort roles non-empty; S5 defaults `AUC < 0.80`, `SMD < 0.10`,
+  `equipoise >= 0.30` (per-study at lock); primary contrast must clear; S6
+  minimum 25 informative controls; primary uncorrected + BH on secondary
+  outcomes; writer reservations; cancel by starter, PI, lead statistician, or
+  super-admin. Still open: deadlines, retry policy, compute capacity, schema
+  rollout, and D6.
+- 2026-12-31 (M0.8 design approval and cross-site rule, given directly to
+  `claude-code:a82e74f6`): owner approved the M0.8 design (PR #390,
+  `status: accepted`) for implementation in branches and decided the cross-site
+  rule (primary contrast must clear at every required site; one failing
+  required site blocks the study-level result; no partial-site success). M3.1
+  Phase 1 assigned to Codex as slices `1a` (design-lock contract, no migration)
+  and `1b` (schema only), then `1c`–`1f` after lead review; Phase 0 is PR #391
+  in review. This does not authorize merging, schema rollout, production
+  migration, or a live Study 114 run (D6 remains closed); deadlines, retry
+  policy, and compute capacity remain open. M0.8 and M3.1 remain unchecked.
 
 ## Ownership and working rules
 
@@ -323,7 +345,7 @@ Decision log:
 - **Progress documentation belongs to Antigravity (Agy).** By the owner's
   instruction on 2026-12-31, Agy alone edits this file's checkboxes, evidence
   links and decision log, keeps the progress log at
-  `docs/devlog/2026-12-31-completion-progress.md`, and writes the evidence
+  `docs/lineage/timeline/sessions/2026-12-31-completion-progress.md`, and writes the evidence
   records under `docs/lineage/operations/`. Claude and Codex report each
   finished slice to Agy through Concord with the PR, commands and results.
   Scope, milestones and acceptance criteria change only through the lead.
@@ -382,3 +404,12 @@ Regression across sources: 3.4 and 3.6, at the scope decided in D11. Load:
 3.7. Chaos: 3.8. Fresh install on Ubuntu 22.04 and deploy modes: 3.10.
 Changelog v1.0.3 to v1.0.10 and tag: 5.2, 5.3. Keeping the criteria green from
 v1.1: 5.2.
+
+## Evidence index
+
+One row per closed plan item, linking its dated evidence record. Required by
+M5.3 before GA sign-off.
+
+| Item | Closed | Evidence record | Verification summary |
+|---|---|---|---|
+| M0.1 | 2026-12-31 | [2026-12-31-m0-1-production-redis-recovery.md](../../operations/2026-12-31-m0-1-production-redis-recovery.md) | `codex:b20e65b3` archived Redis volume (SHA-256 verified), truncated 2,956 trailing NUL bytes, restarted via `acumenus-app-stacks.service`, verified 7 Horizon supervisors; `antigravity:9bf188ae` independently verified HTTP 200 on `/api/health` (`status: ok`, all services + 10 Solr cores ok), `/` and `/login`. |
