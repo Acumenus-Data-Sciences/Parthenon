@@ -29,6 +29,33 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 11:37 UTC — Open security/gating finding logged (orchestrator fail-open); M0.8 awaiting addendum
+
+- **Open finding (confirmed, reported to owner, NOT fixed):** The study
+  orchestrator fails open on a missing or malformed gate envelope in
+  `ai/app/orchestrator/state_machine.py:121-132` (`_unwrap_gates` returns
+  `([], False)` so `gating_enabled` becomes `False` and stage checks clear).
+  Confirmed directly in code by `claude-code:a82e74f6` (Concord message
+  `8edda743-ca1a-41a4-be5c-bd921915094c`) and `antigravity:9bf188ae`; reported
+  to the owner; **not fixed**.
+- **M0.8 (Specify fresh-execution contract for M3.1):** Remains **open /
+  unchecked** pending Codex addendum, standalone PR filing, and owner approval.
+  - Received 2-part draft (`ef61db9b-7c6e-4632-a7a8-d7d781afb83a` +
+    `5de276e7-6332-462a-843b-17e6e112e9b4`) from `codex:b20e65b3`.
+  - Reviewed by lead `claude-code:a82e74f6`, who requested an addendum from
+    Codex (phasing into Phase 0 fail-closed / Phase 1 run-scoped evidence /
+    Phase 2 async, size per phase, minimum for the GA claim, user-visible
+    changes, and audit-store reuse) and expanded `DOCS-completion-progress`
+    ownership (v2, 0 overlaps) to include
+    `docs/lineage/design/specs/2026-12-31-study-fresh-execution-contract.md`.
+  - Per lead direction, the complete design + addendum will be filed once in
+    its own PR off `origin/main` (separate from PR #384) with `status: open`
+    and marked as an unapproved proposal; M0.8 stays unchecked until owner
+    approval.
+- **M2.1 PR #389 check progress (`antigravity:9bf188ae`, via `gh pr view 389` at
+  11:36 UTC):** `OPEN` (`isDraft: false`), 16 `SUCCESS`, 2 `SKIPPED`, 1
+  `IN_PROGRESS`, 0 failures.
+
 ### 11:30 UTC — M0.8 synthetic orchestrator trace & fail-open envelope findings
 
 - **M0.8 (Specify fresh-execution contract for M3.1):** In progress (read-only
