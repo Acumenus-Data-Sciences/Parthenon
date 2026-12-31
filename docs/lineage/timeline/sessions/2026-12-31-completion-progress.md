@@ -40,6 +40,34 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 17:32 UTC — M3.1 Phase 1c PR #398 all 17/17 CI checks green & mergeable
+
+- **M3.1 Phase 1c (PR [#398](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/398)):**
+  Status **CI green & mergeable, awaiting owner merge** (M3.1 remains
+  unchecked; `1d` held until `1c` merges; no shared DB, migration rollout,
+  deployment, or merge performed).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 398` and
+    `gh run view 53006991803` at 17:31 UTC):** Head
+    `661f54dc049191548e031182f5af89c9689215b7`, `OPEN`, `isDraft: false`,
+    `MERGEABLE`, **17 `SUCCESS`, 3 `SKIPPED`, 0 failures**; CI run
+    [53006991803](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/53006991803)
+    completed `success`.
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `91cb8924-61f9-43d7-b7f9-300e234b7a52`):**
+    - Hosted CI job `164127185604`: Laravel `2,242` passed / `44` skipped /
+      `14,051` assertions, combined line coverage `35.25%` (`28,061 / 79,609`
+      vs `32%` floor); React `1,252` passed / `2` skipped; Python `632` passed;
+      FinnGen `456` passed / `15` skipped (`89.9%` vs `80%`), frontend `15`
+      passed.
+    - Local focused suite passed `312 / 1,773` twice (`--fail-on-skipped`,
+      random seed `3112026`).
+    - Isolated PHP CLI 7-gate synthetic exercise (2 runs on synthetic completed
+      items): yielded `12` and `10` immutable gate rows with matching audits,
+      `9` current keys each, `0` then `2` carried S1/S2 approvals, disjoint
+      fixture execution/gate/item IDs, and a fresh S7 approval each time
+      (ledger evidence only — fresh compute, BH, R, live study, and export
+      proof remain open). Private test services and network removed.
+
 ### 17:19 UTC — M3.1 Phase 1c PR #398 updated (`661f54dc0`) with both lead review fixes
 
 - **M3.1 Phase 1c (PR [#398](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/398))
