@@ -379,7 +379,7 @@ const enDataSourceIngestion: MessageTree = {
         "Upload files, profile sources, design ETL mappings, and import FHIR data",
       tabs: {
         ingestion: "Ingestion",
-        profiler: "Profiler de source",
+        profiler: "Source Profiler",
         aqueduct: "Aqueduct",
         poseidon: "Poseidon",
         vulcan: "Vulcan",
@@ -868,7 +868,7 @@ const frDataSourceIngestionExtra: MessageTree = {
       subtitle:
         "Televerser des fichiers, profiler les sources, concevoir des mappings ETL et importer des donnees FHIR",
       tabs: {
-        profiler: "Perfilador de fonte",
+        profiler: "Profiler de source",
         vulcan: "Vulcan",
       },
     },
@@ -1741,7 +1741,7 @@ const ptDataSourceIngestionExtra: MessageTree = {
       subtitle:
         "Envie arquivos, perfile fontes, projete mapeamentos ETL e importe dados FHIR",
       tabs: {
-        profiler: "Source Profiler",
+        profiler: "Perfilador de fonte",
         vulcan: "Vulcan",
       },
     },

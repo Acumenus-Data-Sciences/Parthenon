@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
-from app.orchestrator.guards import GateBlocked, GateGuard
+from app.orchestrator.guards import GateBlocked, GateGuard, LedgerUnavailable, UnknownAction
 from app.orchestrator.tools import OrchestratorTools
 
 # Stage order = GateStage enum order (S1..S7).
@@ -118,24 +118,57 @@ class StudyOrchestrator:
             self._emit(event, data)
 
     @staticmethod
-    def _unwrap_gates(resp: dict[str, Any]) -> tuple[list[dict], bool]:
+    def _require_success(resp: Any, step: str) -> dict[str, Any]:
+        """Return the response envelope only if the call succeeded.
+
+        ``AgencyApiClient`` reports a non-2xx reply, a timeout or a network error
+        as ``{"success": False, ...}`` rather than raising, so every response has
+        to be checked before anything is read from it.
+        """
+        if not isinstance(resp, dict):
+            raise LedgerUnavailable(step, "no response envelope")
+        status = resp.get("status")
+        if resp.get("success") is not True or not isinstance(status, int) or not 200 <= status < 300:
+            raise LedgerUnavailable(step, f"call failed (status {status!r})")
+        return resp
+
+    @classmethod
+    def _read_ledger(cls, resp: Any, step: str) -> tuple[list[dict[str, Any]], bool]:
         """Extract (gates, gating_enabled) from the Laravel gate-index envelope.
 
         AgencyApiClient returns ``{"success", "status", "data": <body>}`` where the
-        body is ``{"data": [...gates], "gating_enabled": bool}``.
+        body is ``{"data": [...gates], "gating_enabled": bool}``. Anything else
+        raises ``LedgerUnavailable``. An unreadable ledger is not the same as
+        gating being switched off: only an explicit boolean ``false`` from a
+        successful call means disabled.
         """
-        body = resp.get("data") if isinstance(resp, dict) else None
+        body = cls._require_success(resp, step).get("data")
         if not isinstance(body, dict):
-            return [], False
+            raise LedgerUnavailable(step, "response body is not an object")
+        gating_enabled = body.get("gating_enabled")
+        if not isinstance(gating_enabled, bool):
+            raise LedgerUnavailable(step, "gating_enabled is missing or not a boolean")
         gates = body.get("data")
-        gating_enabled = bool(body.get("gating_enabled", False))
-        return (gates if isinstance(gates, list) else []), gating_enabled
+        if not isinstance(gates, list):
+            raise LedgerUnavailable(step, "gate list is missing")
+
+        seen: set[str] = set()
+        for gate in gates:
+            if not isinstance(gate, dict):
+                raise LedgerUnavailable(step, "gate row is not an object")
+            stage, status = gate.get("stage"), gate.get("status")
+            if not isinstance(stage, str) or not isinstance(status, str):
+                raise LedgerUnavailable(step, "gate row has no stage or status")
+            if stage in seen:
+                # Two rows for one stage: which one decides is undefined, so neither does.
+                raise LedgerUnavailable(step, f"more than one gate row for stage '{stage}'")
+            seen.add(stage)
+        return gates, gating_enabled
 
     async def run(self, source_id: Optional[int] = None, execute: bool = False) -> OrchestratorResult:
         self._signal("orchestrator.start", {"study": self._tools._study, "execute": execute})
 
-        gates_resp = await self._tools.get_gates()
-        gates, gating_enabled = self._unwrap_gates(gates_resp)
+        gates, gating_enabled = self._read_ledger(await self._tools.get_gates(), "read gates")
         guard = self._guard or GateGuard(gating_enabled)
 
         actions_taken: list[str] = []
@@ -143,18 +176,26 @@ class StudyOrchestrator:
         # Optional live staged execution. Estimation is guarded behind S3+S4.
         if execute:
             if not guard.gate_clears(gates, "cohort_diagnostics") or not guard.gate_clears(gates, "data_quality"):
+                if source_id is None:
+                    raise LedgerUnavailable("execute study", "no source_id was given")
                 # Diagnostics/DQ not yet cleared — run them, then re-read the ledger.
                 self._signal("orchestrator.action", {"action": "execute_study"})
-                await self._tools.execute_study(source_id or 0)
+                self._require_success(await self._tools.execute_study(source_id), "execute study")
                 actions_taken.append("execute_study")
-                gates, gating_enabled = self._unwrap_gates(await self._tools.get_gates())
+                gates, gating_enabled = self._read_ledger(
+                    await self._tools.get_gates(), "re-read gates after execute"
+                )
 
             # Estimation is only permitted once the prerequisite gates clear.
             guard.assert_may_run("run_estimation", gates)
             self._signal("orchestrator.action", {"action": "evaluate_gates"})
-            await self._tools.evaluate_gates()
+            # A failed evaluation must stop here: the rows already on record were
+            # computed before this run and cannot stand in for its result.
+            self._require_success(await self._tools.evaluate_gates(), "evaluate gates")
             actions_taken.append("evaluate_gates")
-            gates, gating_enabled = self._unwrap_gates(await self._tools.get_gates())
+            gates, gating_enabled = self._read_ledger(
+                await self._tools.get_gates(), "re-read gates after evaluate"
+            )
 
         # Walk the ledger in stage order; halt at the first non-clearing gate.
         outcomes: list[StageOutcome] = []
@@ -196,4 +237,12 @@ class StudyOrchestrator:
         return result
 
 
-__all__ = ["GateBlocked", "OrchestratorResult", "StageOutcome", "StudyOrchestrator", "STAGES"]
+__all__ = [
+    "GateBlocked",
+    "LedgerUnavailable",
+    "OrchestratorResult",
+    "StageOutcome",
+    "StudyOrchestrator",
+    "STAGES",
+    "UnknownAction",
+]

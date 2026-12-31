@@ -100,6 +100,14 @@ RUN JAVA_HOME=$(dirname $(dirname $(readlink -f $(which java)))) \
     && echo "JAVA_HOME=$JAVA_HOME" \
     && R CMD javareconf
 
+# Match rocker/r-ver:4.4 (Ubuntu Noble). Keep CRAN dependencies on one
+# snapshot across all layers, including transitive remotes installs.
+# Validate the FinnGen suite and HADES parity before advancing the date.
+ARG CRAN_REPO=https://packagemanager.posit.co/cran/__linux__/noble/2026-06-19
+# Non-interactive remotes otherwise replaces earlier pins (e.g. DatabaseConnector
+# 7.1.0) with newer r-universe releases when installing the next package.
+ARG R_REMOTES_UPGRADE=never
+
 # ── Pinned package versions (2026-03-26) ────────────────────────────
 # Pin versions to prevent rolling-release breakage.
 # To update: run scripts/darkstar-version-check.sh
@@ -112,15 +120,17 @@ RUN --mount=type=secret,id=github_pat,required=false \
     R -e " \
   options(repos = c( \
     OHDSI = 'https://ohdsi.r-universe.dev', \
-    CRAN  = 'https://cloud.r-project.org' \
+    CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
   install.packages('remotes'); \
   install.packages('fs'); \
   if (!requireNamespace('fs', quietly = TRUE)) stop('fs failed'); \
   install.packages(c('plumber2', 'mirai', 'nanonext', 'jsonlite', 'DBI', 'RPostgres', 'httr2', 'callr', 'processx', 'digest')); \
   install.packages(c('sandwich', 'cobalt', 'WeightIt', 'PSweight')); \
+  if (!requireNamespace('RPostgres', quietly = TRUE)) stop('RPostgres failed'); \
+  if (!requireNamespace('PSweight', quietly = TRUE)) stop('PSweight failed'); \
   if (!requireNamespace('WeightIt', quietly = TRUE)) stop('WeightIt failed'); \
-  remotes::install_version('ParallelLogger', version = '3.5.1', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
+  remotes::install_version('ParallelLogger', version = '3.5.1'); \
   install.packages('rJava'); \
   Sys.setenv(MAKEFLAGS = '-j8'); \
   install.packages('duckdb'); \
@@ -137,11 +147,11 @@ RUN --mount=type=secret,id=github_pat,required=false \
     R -e " \
   options(repos = c( \
     OHDSI = 'https://ohdsi.r-universe.dev', \
-    CRAN  = 'https://cloud.r-project.org' \
+    CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
-  remotes::install_version('SqlRender',          version = '1.19.5', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
-  remotes::install_version('DatabaseConnector',  version = '7.1.0',  repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
-  remotes::install_version('Andromeda',          version = '1.2.0',  repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
+  remotes::install_version('SqlRender',          version = '1.19.5'); \
+  remotes::install_version('DatabaseConnector',  version = '7.1.0'); \
+  remotes::install_version('Andromeda',          version = '1.2.0'); \
   if (!requireNamespace('DatabaseConnector', quietly = TRUE)) stop('DatabaseConnector failed'); \
   if (!requireNamespace('Andromeda',         quietly = TRUE)) stop('Andromeda failed'); \
 "
@@ -152,12 +162,12 @@ RUN --mount=type=secret,id=github_pat,required=false \
     R -e " \
   options(repos = c( \
     OHDSI = 'https://ohdsi.r-universe.dev', \
-    CRAN  = 'https://cloud.r-project.org' \
+    CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
-  remotes::install_version('Cyclops',               version = '3.7.0',  repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
-  remotes::install_version('FeatureExtraction',      version = '3.13.0', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
-  remotes::install_version('ResultModelManager',     version = '0.6.2',  repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
-  remotes::install_version('EmpiricalCalibration',   version = '3.1.4',  repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
+  remotes::install_version('Cyclops',               version = '3.7.0'); \
+  remotes::install_version('FeatureExtraction',      version = '3.13.0'); \
+  remotes::install_version('ResultModelManager',     version = '0.6.2'); \
+  remotes::install_version('EmpiricalCalibration',   version = '3.1.4'); \
   if (!requireNamespace('Cyclops',            quietly = TRUE)) stop('Cyclops failed'); \
   if (!requireNamespace('FeatureExtraction',  quietly = TRUE)) stop('FeatureExtraction failed'); \
 "
@@ -182,7 +192,7 @@ RUN --mount=type=secret,id=github_pat,required=false \
     R -e " \
   options(repos = c( \
     OHDSI = 'https://ohdsi.r-universe.dev', \
-    CRAN  = 'https://cloud.r-project.org' \
+    CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
   remotes::install_github(c( \
     'OHDSI/CohortMethod@v6.0.2', \
@@ -204,10 +214,10 @@ RUN --mount=type=secret,id=github_pat,required=false \
     R -e " \
   options(repos = c( \
     OHDSI = 'https://ohdsi.r-universe.dev', \
-    CRAN  = 'https://cloud.r-project.org' \
+    CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
   remotes::install_github('OHDSI/CohortDiagnostics@v3.4.2', upgrade = FALSE); \
-  remotes::install_version('DataQualityDashboard', version = '2.8.7', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
+  remotes::install_version('DataQualityDashboard', version = '2.8.7'); \
   remotes::install_github('OHDSI/DeepPatientLevelPrediction@v2.3.0', upgrade = FALSE); \
   if (!requireNamespace('CohortDiagnostics',          quietly = TRUE)) stop('CohortDiagnostics failed'); \
   if (!requireNamespace('DataQualityDashboard',       quietly = TRUE)) stop('DQD failed'); \
@@ -223,10 +233,10 @@ RUN --mount=type=secret,id=github_pat,required=false \
     R -e " \
   options(repos = c( \
     OHDSI = 'https://ohdsi.r-universe.dev', \
-    CRAN  = 'https://cloud.r-project.org' \
+    CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
   remotes::install_github('OHDSI/CohortIncidence@v4.1.1', upgrade = FALSE); \
-  remotes::install_version('Characterization', version = '3.0.0', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
+  remotes::install_version('Characterization', version = '3.0.0'); \
   if (!requireNamespace('CohortIncidence',   quietly = TRUE)) stop('CohortIncidence failed'); \
   if (!requireNamespace('Characterization',  quietly = TRUE)) stop('Characterization failed'); \
   remotes::install_github('OHDSI/Strategus@v1.5.0', upgrade = FALSE); \
@@ -242,16 +252,16 @@ RUN --mount=type=secret,id=github_pat,required=false \
     R -e " \
   options(repos = c( \
     OHDSI = 'https://ohdsi.r-universe.dev', \
-    CRAN  = 'https://cloud.r-project.org' \
+    CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
-  remotes::install_version('TreatmentPatterns', version = '3.1.2', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
-  remotes::install_version('Achilles', version = '1.7.2', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
-  remotes::install_version('CirceR', version = '1.3.3', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
-  remotes::install_version('OhdsiReportGenerator', version = '2.1.0', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
-  remotes::install_version('BrokenAdaptiveRidge', version = '1.0.2', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
-  remotes::install_version('IterativeHardThresholding', version = '1.0.3', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')); \
+  remotes::install_version('TreatmentPatterns', version = '3.1.2'); \
+  remotes::install_version('Achilles', version = '1.7.2'); \
+  remotes::install_version('CirceR', version = '1.3.3'); \
+  remotes::install_version('OhdsiReportGenerator', version = '2.1.0'); \
+  remotes::install_version('BrokenAdaptiveRidge', version = '1.0.2'); \
+  remotes::install_version('IterativeHardThresholding', version = '1.0.3'); \
   tryCatch( \
-    remotes::install_version('OhdsiShinyAppBuilder', version = '1.0.0', repos = c('https://ohdsi.r-universe.dev', 'https://cloud.r-project.org')), \
+    remotes::install_version('OhdsiShinyAppBuilder', version = '1.0.0'), \
     error = function(e) message('[BUILD] OhdsiShinyAppBuilder install skipped (optional, needs devtools): ', conditionMessage(e)) \
   ); \
   parity_pkgs <- c( \
@@ -269,7 +279,7 @@ RUN --mount=type=secret,id=github_pat,required=false \
     R -e " \
   options(repos = c( \
     OHDSI = 'https://ohdsi.r-universe.dev', \
-    CRAN  = 'https://cloud.r-project.org' \
+    CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
   remotes::install_github(c( \
     'OHDSI/SelfControlledCohort@v1.6.0', \
@@ -293,7 +303,7 @@ RUN --mount=type=secret,id=github_pat,required=false \
     R -e " \
   options(repos = c( \
     OHDSI = 'https://ohdsi.r-universe.dev', \
-    CRAN  = 'https://cloud.r-project.org' \
+    CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
   remotes::install_github(c( \
     'OHDSI/OhdsiSharing@v0.2.2', \
@@ -319,7 +329,7 @@ RUN --mount=type=secret,id=github_pat,required=false \
     R -e " \
   options(repos = c( \
     OHDSI = 'https://ohdsi.r-universe.dev', \
-    CRAN  = 'https://cloud.r-project.org' \
+    CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
   remotes::install_github('OHDSI/ETL-Synthea@v2.1.0', upgrade = FALSE); \
   if (!requireNamespace('ETLSyntheaBuilder', quietly = TRUE)) stop('ETLSyntheaBuilder failed'); \
@@ -338,7 +348,7 @@ RUN --mount=type=secret,id=github_pat,required=false \
     R -e " \
   options(repos = c( \
     OHDSI = 'https://ohdsi.r-universe.dev', \
-    CRAN  = 'https://cloud.r-project.org' \
+    CRAN  = Sys.getenv('CRAN_REPO') \
   )); \
   remotes::install_github('FINNGEN/ROMOPAPI',           ref = '49b67615e20e06119a8b54bb65606e90d3acaa67', upgrade = FALSE, dependencies = TRUE); \
   remotes::install_github('FINNGEN/HadesExtras',        ref = '2b5dd3f9f3de0777a1a1e497225f5b0bfb5ef152', upgrade = FALSE, dependencies = TRUE); \

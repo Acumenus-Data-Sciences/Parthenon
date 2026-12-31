@@ -1,12 +1,12 @@
 ---
 doc_type: plan
-status: open
+status: superseded
 date: 2026-06-19
 owner: acumenus
 module: platform
 lineage_anchor: true
 supersedes: []
-superseded_by: null
+superseded_by: docs/lineage/plans/open/2026-12-31-parthenon-definitive-completion-plan.md
 related_code:
   - backend/app/Services/Analysis/EstimationService.php
   - backend/app/Services/Analysis/PredictionService.php
@@ -31,17 +31,26 @@ related_prs: []
 
 # Parthenon Production-Readiness Roadmap
 
+> **Closed 2026-12-31 — superseded** by
+> `docs/lineage/plans/open/2026-12-31-parthenon-definitive-completion-plan.md`.
+> It was never updated after 2026-06-19: 3 of 73 boxes are checked although much of
+> Gate A shipped on 06-19..21. The item-by-item status on 12-31 is in the new
+> plan's traceability table. Its A7 finding that `self-controlled-cohort` is an
+> orphaned module with a dangling link is wrong; the module is routed.
+
 This plan consolidates the remaining work required to take Parthenon from its
 current state (late beta / pre-1.0-GA, deployed at parthenon.acumenus.net,
 authoritative version `v1.0.8` + unreleased commits on `main`) to a credible
 production-ready release.
 
-It is a coordination layer over, not a replacement for, two existing open
+It is a coordination layer over, not a replacement for, two existing
 plans:
 
-- `2026-06-18-application-completion-plan.md` — the deep completion audit whose
-  findings drive most of the workstreams below. Items already shipped in that
-  plan's implementation passes are marked `[done]` here.
+- `2026-06-18-application-completion-plan.md` — the deep completion
+  audit whose findings drive most of the workstreams below. Items already shipped
+  in that plan's implementation passes are marked `[done]` here. It was closed as
+  superseded on 2026-12-31; its 53 open items are tracked in
+  `2026-06-21-remaining-53-collaborative-execution-plan.md` (also closed).
 - `protocol-to-publication-implementation-plan.md` — ADR 0020's gated
   S1→S7 pipeline, the single largest remaining feature block (workstream A3).
 
