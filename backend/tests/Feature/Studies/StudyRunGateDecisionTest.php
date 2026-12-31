@@ -65,6 +65,18 @@ it('does not give the design creator, plain admin, arbitrary editor or a PI with
     expect($this->run->refresh()->revision)->toBe(2)->and($this->run->gates()->count())->toBe(1);
 });
 
+it('requires study membership for a plain admin even with an explicit view grant', function () {
+    $admin = User::factory()->create()->givePermissionTo('studies.view');
+    $admin->assignRole(Role::findOrCreate('admin', 'web'));
+    $this->actingAs($admin)->getJson($this->url)->assertNotFound();
+    $this->fixture->study->update(['lead_data_scientist_id' => $admin->id]);
+    $this->getJson($this->url)->assertOk();
+
+    $super = User::factory()->create()->givePermissionTo('studies.view');
+    $super->assignRole(Role::findOrCreate('super-admin', 'web'));
+    $this->actingAs($super)->getJson($this->url)->assertOk();
+});
+
 it('requires audited break-glass rationale and keeps it out of audit metadata', function () {
     $super = User::factory()->create()->givePermissionTo('studies.edit');
     $super->assignRole(Role::findOrCreate('super-admin', 'web'));

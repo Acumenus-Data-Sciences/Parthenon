@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Audit\Exceptions\AuditWriteException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Studies\DecideStudyRunGateRequest;
 use App\Models\App\Study;
 use App\Models\App\StudyGate;
 use App\Models\App\StudyRun;
@@ -26,7 +27,7 @@ final class StudyRunGateController extends Controller
     {
         /** @var User $actor */
         $actor = $request->user();
-        abort_unless($actor->hasRole(['admin', 'super-admin'])
+        abort_unless($actor->hasRole('super-admin')
             || Study::query()->whereKey($study->id)->accessibleBy($actor->id)->exists(), 404);
         $this->evidence->assertTenant($run);
 
@@ -49,23 +50,19 @@ final class StudyRunGateController extends Controller
         ]);
     }
 
-    public function approve(Request $request, Study $study, StudyRun $run, int $gateId): JsonResponse
+    public function approve(DecideStudyRunGateRequest $request, Study $study, StudyRun $run, int $gateId): JsonResponse
     {
         return $this->decide($request, $run, $gateId, false);
     }
 
-    public function override(Request $request, Study $study, StudyRun $run, int $gateId): JsonResponse
+    public function override(DecideStudyRunGateRequest $request, Study $study, StudyRun $run, int $gateId): JsonResponse
     {
         return $this->decide($request, $run, $gateId, true);
     }
 
-    private function decide(Request $request, StudyRun $run, int $gateId, bool $override): JsonResponse
+    private function decide(DecideStudyRunGateRequest $request, StudyRun $run, int $gateId, bool $override): JsonResponse
     {
-        $input = $request->validate([
-            'command_id' => ['required', 'uuid'],
-            'expected_revision' => ['required', 'integer', 'min:1'],
-            'rationale' => [$override ? 'required' : 'nullable', 'string', 'min:10', 'max:2000'],
-        ]);
+        $input = $request->validated();
         /** @var User $actor */
         $actor = $request->user();
         $revision = (int) $input['expected_revision'];
