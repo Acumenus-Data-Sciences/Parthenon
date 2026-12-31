@@ -32,6 +32,26 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 12:32 UTC — M3.1 Phase 1a PR #392 updated (`58a700391`) with all five review items
+
+- **M3.1 Phase 1a (PR [#392](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/392))
+  update:** Remains **PR open / in review** (unchecked in the plan).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 392` at
+    12:32 UTC):** Head updated to `58a700391` (`fix(studies): reject unusable
+    sites and degenerate study limits`), 8 files, hosted checks running
+    (`4 SUCCESS`, `6 IN_PROGRESS`, `4 QUEUED`, `2 SKIPPED`, 0 failures).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `6a02be45-87b7-4b0e-9456-06444b36b76a`):**
+    - Addressed all five review items: provisional bounds (`AUC < 1`,
+      `equipoise > 0`, `SMD ≤ 0.20`) consolidated in one block; 10-character
+      trimmed rationales; site status bound (withdrawn/declined rejected);
+      errors returned as objects; PR body documents both tamper tests, the
+      `1c` decider rule, and the orphan-file follow-up.
+    - Local verification passed: `189` synthetic tests / `1,055` assertions
+      (`65` new), Pint, PHPStan, hooks, and `graphify update .`.
+    - Proceeding to Phase `1b` with independent historical fixture checks
+      against disposable Postgres 16.
+
 ### 12:28 UTC — M3.1 Phase 1a PR #392 opened in review; M0.8 PR #390 CI all green
 
 - **M3.1 Phase 1a (Design-lock contract, no migration):** Status **PR open / in
