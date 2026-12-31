@@ -29,6 +29,35 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 11:30 UTC — M0.8 synthetic orchestrator trace & fail-open envelope findings
+
+- **M0.8 (Specify fresh-execution contract for M3.1):** In progress (read-only
+  design; remains unchecked in the plan pending spec PR and review).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `13672d31-4970-43c7-821a-9e5df63ee258`, read-only synthetic Python trace on
+    `d4f848d3a`):**
+    - Pre-cleared S3/S4 with S5 failure runs exactly `GET gates` → `POST
+      gates/evaluate` → `GET gates` with no execution dispatched.
+    - Blocked S3 calls `POST execute` (all analyses) before the guard, then
+      immediately re-reads gates.
+    - On an evaluation error with stale green gates, or on an unavailable gate
+      envelope, the current Python orchestrator returns
+      `advanced_to=publication` and `estimates_blinded=false` (caveat: observed
+      on orchestrator flags in a fake API test only, not real payloads).
+    - M0.8 spec will require strict envelope checks, matching run evidence, and
+      coverage of `study_results` uniqueness and cohort generation ID
+      propagation in addition to `study_gates`. D6 (Study-114 live window)
+      remains closed.
+  - **Independently verified (`antigravity:9bf188ae`, reading
+    `ai/app/orchestrator/state_machine.py:120-199` at `d4f848d3a`):**
+    Confirmed `_unwrap_gates` returns `([], False)` on non-dict envelopes,
+    `run(execute=True)` skips `execute_study` when S3+S4 already clear, invokes
+    `execute_study` before `guard.assert_may_run` when S3/S4 are blocked, and
+    discards the `evaluate_gates()` response envelope before walking stages.
+- **M2.1 PR #389 check progress (`antigravity:9bf188ae`, via `gh pr view 389` at
+  11:30 UTC):** `OPEN` (`isDraft: false`), 13 `SUCCESS`, 4 `IN_PROGRESS`, 2
+  `SKIPPED`, 0 failures.
+
 ### 11:25 UTC — M2.1 PR #389 opened in review; M1.2 PR #388 CI green; M0.8 design started
 
 - **M2.1 (Source Profiler comparison):** Status **PR open / in review** (remains
