@@ -9,8 +9,10 @@ use App\Models\App\CohortDefinition;
 use App\Models\App\EstimationAnalysis;
 use App\Models\App\ExecutionLog;
 use App\Models\App\Source;
+use App\Models\App\StudyRunItem;
 use App\Services\RService;
 use App\Services\SqlRenderer\SqlRendererService;
+use App\Services\Studies\Runs\RunEvidenceMismatch;
 use App\Support\EstimationResultNormalizer;
 use Illuminate\Support\Facades\Log;
 
@@ -22,6 +24,49 @@ class EstimationService
     ) {}
 
     /**
+     * Compute using only the frozen design. The run service owns persistence,
+     * blinding and correction across contrasts, never the legacy normalizer.
+     *
+     * @return array<string, mixed>
+     */
+    public function executeReserved(StudyRunItem $item, Source $source): array
+    {
+        $input = $item->expected_input_json;
+        RunEvidenceMismatch::check($item->source_id === $source->id && $item->state === 'running'
+            && $item->analysis_execution_id !== null && $item->analysis_type === EstimationAnalysis::class,
+            'local estimation reservation');
+
+        return $this->rService->runEstimation($this->specification($source, $input['analysis']['design_json'], []) + [
+            'study_run' => [
+                'execution_ref' => $item->input_digest,
+                'min_informative_negative_controls' => $input['min_informative_negative_controls'],
+            ],
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $design
+     * @param  array<int|string, string>  $outcomeNames
+     * @return array<string, mixed>
+     */
+    private function specification(Source $source, array $design, array $outcomeNames): array
+    {
+        return [
+            'source' => HadesBridgeService::buildSourceSpec($source),
+            'cohorts' => [
+                'target_cohort_id' => $design['targetCohortId'],
+                'comparator_cohort_id' => $design['comparatorCohortId'],
+                'outcome_cohort_ids' => $design['outcomeCohortIds'],
+                'outcome_names' => $outcomeNames,
+            ],
+            'model' => $design['model'] ?? [],
+            'propensity_score' => $design['propensityScore'] ?? [],
+            'covariate_settings' => $design['covariateSettings'] ?? [],
+            'negative_control_outcomes' => $design['negativeControlOutcomes'] ?? [],
+        ];
+    }
+
+    /**
      * Execute a population-level estimation analysis.
      */
     public function execute(
@@ -29,6 +74,7 @@ class EstimationService
         Source $source,
         AnalysisExecution $execution,
     ): void {
+        RunEvidenceMismatch::check(! $execution->studyRunItem()->exists(), 'standalone execution');
         $execution->update([
             'status' => ExecutionStatus::Running,
             'started_at' => now(),
@@ -40,16 +86,12 @@ class EstimationService
         ]);
 
         try {
-            $design = $analysis->design_json;
+            $design = $analysis->getAttribute('design_json');
 
             // Parse design_json
             $targetCohortId = $design['targetCohortId'] ?? null;
             $comparatorCohortId = $design['comparatorCohortId'] ?? null;
             $outcomeCohortIds = $design['outcomeCohortIds'] ?? [];
-            $model = $design['model'] ?? [];
-            $propensityScore = $design['propensityScore'] ?? [];
-            $covariateSettings = $design['covariateSettings'] ?? [];
-            $negativeControlOutcomes = $design['negativeControlOutcomes'] ?? [];
 
             if ($targetCohortId === null || $comparatorCohortId === null || empty($outcomeCohortIds)) {
                 throw new \RuntimeException(
@@ -78,19 +120,7 @@ class EstimationService
             }
 
             // Build the spec for R sidecar call
-            $spec = [
-                'source' => HadesBridgeService::buildSourceSpec($source),
-                'cohorts' => [
-                    'target_cohort_id' => $targetCohortId,
-                    'comparator_cohort_id' => $comparatorCohortId,
-                    'outcome_cohort_ids' => $outcomeCohortIds,
-                    'outcome_names' => $outcomeNames,
-                ],
-                'model' => $model,
-                'propensity_score' => $propensityScore,
-                'covariate_settings' => $covariateSettings,
-                'negative_control_outcomes' => $negativeControlOutcomes,
-            ];
+            $spec = $this->specification($source, $design, $outcomeNames);
 
             $this->log($execution, 'info', 'Calling R sidecar for CohortMethod estimation', [
                 'target_cohort_id' => $targetCohortId,
@@ -120,9 +150,9 @@ class EstimationService
                             'target_cohort_id' => $targetCohortId,
                             'comparator_cohort_id' => $comparatorCohortId,
                             'outcome_cohort_ids' => $outcomeCohortIds,
-                            'model_type' => $model['type'] ?? 'cox',
-                            'propensity_score_enabled' => $propensityScore['enabled'] ?? false,
-                            'covariate_count' => count(array_filter($covariateSettings, fn ($v) => $v === true)),
+                            'model_type' => $spec['model']['type'] ?? 'cox',
+                            'propensity_score_enabled' => $spec['propensity_score']['enabled'] ?? false,
+                            'covariate_count' => count(array_filter($spec['covariate_settings'], fn ($v) => $v === true)),
                         ],
                     ],
                 ]);
