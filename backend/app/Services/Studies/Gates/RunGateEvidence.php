@@ -86,8 +86,17 @@ final readonly class RunGateEvidence
             $metrics = $this->aggregate($run, $key, $item, $contract);
         }
 
-        $result = GateThresholdEvaluator::evaluate($key->stage, $metrics, $thresholds);
-        $this->requireEvidence($key->isReview() || $result['complete']);
+        if ($key->stage === GateStage::StudyDiagnostics && isset($metrics['eligible_outcome_ids'])) {
+            // The shared evaluator has already applied the locked limits per outcome.
+            $failed = $metrics['eligible_outcome_ids'] === [];
+            $result = [
+                'status' => $failed ? GateStatus::Failed : GateStatus::Passed,
+                'reasons' => $failed ? array_merge(...array_column($metrics['outcome_diagnostics'], 'reasons')) : [],
+            ];
+        } else {
+            $result = GateThresholdEvaluator::evaluate($key->stage, $metrics, $thresholds);
+            $this->requireEvidence($key->isReview() || $result['complete']);
+        }
 
         return [
             'status' => $result['status'], 'metrics' => $metrics + ['reasons' => $result['reasons']],
@@ -156,7 +165,7 @@ final readonly class RunGateEvidence
     {
         $calibrating = $stage === GateStage::EstimationCalibration;
         $primary = $contract['primary_contrast_key'];
-        $ids = $passed = $failed = $excluded = [];
+        $ids = $passed = $failed = $excluded = $diagnostics = [];
         foreach ($contract['contrasts'] as $contrast) {
             $name = $contrast['key'];
             $key = 'contrast:'.$contrast['study_analysis_id'];
@@ -164,6 +173,7 @@ final readonly class RunGateEvidence
                 $s5 = new RunGateKey(GateStage::StudyDiagnostics, $key);
                 $prior = $s5->history($run)->first();
                 $this->requireEvidence($prior !== null && $prior->decision === 'auto');
+                $diagnostics[$name] = $prior->getAttribute('metrics_json')['outcome_diagnostics'] ?? null;
                 if ($prior->status === GateStatus::Failed) {
                     $this->requireEvidence($name !== $primary);
                     $excluded[$name] = $prior->id;
@@ -181,6 +191,9 @@ final readonly class RunGateEvidence
                 && ($gate->evidence_json['item_id'] ?? null) === $item->id
                 && ($gate->evidence_json['result_digest'] ?? null) === $item->result_digest);
             $ids[$name] = $gate->id;
+            if (! $calibrating) {
+                $diagnostics[$name] = $gate->getAttribute('metrics_json')['outcome_diagnostics'] ?? null;
+            }
             if ($gate->status === GateStatus::Passed) {
                 $passed[] = $name;
             } else {
@@ -191,9 +204,23 @@ final readonly class RunGateEvidence
         $clears = in_array($primary, $passed, true) && (! $calibrating || $failed === []);
         $blinded = $clears ? ($calibrating ? array_keys($excluded) : $failed) : array_column($contract['contrasts'], 'key');
 
+        $blindedOutcomes = [];
+        foreach ($diagnostics as $name => $rows) {
+            $this->requireEvidence(is_array($rows) && $rows !== []);
+            foreach ($rows as $row) {
+                $this->requireEvidence(isset($row['status'], $row['outcome_key']));
+                if (! $clears || $row['status'] !== GateStatus::Passed->value) {
+                    $blindedOutcomes[$name][] = $row['outcome_key'];
+                }
+            }
+        }
+
         return [
             'status' => $clears ? GateStatus::Passed : GateStatus::Failed,
-            'metrics' => ['primary_contrast_key' => $primary, 'passed' => $passed, 'failed' => $failed, 'blinded' => $blinded],
+            'metrics' => [
+                'primary_contrast_key' => $primary, 'primary_outcome_key' => $contract['primary_outcome_key'],
+                'passed' => $passed, 'failed' => $failed, 'blinded' => $blinded, 'blinded_outcomes' => $blindedOutcomes,
+            ],
             'thresholds' => $thresholds,
             'references' => $references + ['contrast_gate_ids' => $ids, 'excluded_s5_gate_ids' => $excluded],
         ];
@@ -244,9 +271,20 @@ final readonly class RunGateEvidence
         if ($key->stage === GateStage::StudyDiagnostics) {
             $this->requireEvidence($key->scope === 'site' ? $item->study_execution_id !== null : $item->analysis_execution_id !== null);
 
-            $metrics = array_intersect_key($result, array_flip(['ps_auc', 'max_smd_after', 'equipoise']));
-            if (($run->manifest_json['local_version'] ?? null) === 1) {
-                $metrics['outcome_diagnostics'] = $result['outcome_diagnostics'];
+            $local = ($run->manifest_json['local_version'] ?? null) === 1;
+            if (! $local && ! array_key_exists('outcome_diagnostics', $result)) {
+                // An older scalar manifest can only identify a single locked outcome.
+                $ids = array_column($contract['bindings']['analyses'], 'outcome_cohort_ids', 'study_analysis_id');
+                $this->requireEvidence(count($ids[$item->study_analysis_id]) === 1);
+
+                return array_intersect_key($result, array_flip(['ps_auc', 'max_smd_after', 'equipoise']));
+            }
+            try {
+                $metrics = $this->estimates->outcomeDiagnostics($contract, $item->study_analysis_id, $result['outcome_diagnostics'] ?? []);
+            } catch (RunEvidenceMismatch) {
+                throw ValidationException::withMessages(['evidence' => 'The outcome diagnostics do not match the locked analysis or lack primary evidence.']);
+            }
+            if ($local) {
                 $metrics['informative_negative_controls'] = $result['informative_negative_controls'];
             }
 

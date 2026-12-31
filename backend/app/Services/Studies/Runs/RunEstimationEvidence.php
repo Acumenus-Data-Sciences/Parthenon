@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Services\Studies\Runs;
 
 use App\Enums\ExecutionStatus;
+use App\Enums\GateStage;
+use App\Enums\GateStatus;
 use App\Models\App\AnalysisExecution;
 use App\Models\App\EstimationAnalysis;
 use App\Models\App\StudyRunItem;
+use App\Services\Studies\Gates\GateThresholdEvaluator;
 use App\Support\Hashing\DefinitionHasher;
 
 /** Validate Darkstar's run-specific envelope before it can contribute to a gate. */
@@ -69,30 +72,20 @@ final readonly class RunEstimationEvidence
 
     /**
      * @param  array<string, mixed>  $result
+     * @param  array<string, mixed>  $contract
      * @return array<string, mixed>
      */
-    public function diagnostics(StudyRunItem $item, array $result): array
+    public function diagnostics(StudyRunItem $item, array $result, array $contract): array
     {
         RunEvidenceMismatch::check(($result['status'] ?? null) === 'completed' && ! isset($result['error'])
             && ($result['execution_ref'] ?? null) === $item->input_digest, 'estimation response');
         $analysis = $item->expected_input_json['analysis'];
         self::requireAdjustment($analysis['design_json']);
         $outcomes = $analysis['outcome_cohort_ids'];
-        $this->exactRows($result['estimates'] ?? null, $outcomes);
-        $rows = $this->exactRows($result['outcome_diagnostics'] ?? null, $outcomes);
-        $diagnostics = [];
-        foreach ($rows as $id => $row) {
-            $smd = RunEvidenceMismatch::number($row['max_smd_after'] ?? null, 'maximum adjusted SMD');
-            RunEvidenceMismatch::check($smd >= 0, 'absolute adjusted SMD');
-            $diagnostics[] = [
-                'outcome_id' => $id,
-                'ps_auc' => RunEvidenceMismatch::probability($row['ps_auc'] ?? null, 'outcome AUC'),
-                'equipoise' => RunEvidenceMismatch::probability($row['equipoise'] ?? null, 'outcome equipoise'),
-                'max_smd_after' => $smd,
-            ];
-        }
+        $this->indexedRows($result['estimates'] ?? null, $outcomes);
+        $diagnostics = $this->outcomeDiagnostics($contract, $analysis['study_analysis_id'], $result['outcome_diagnostics'] ?? []);
 
-        $controls = $this->exactRows($result['negative_controls'] ?? null, $analysis['design_json']['negativeControlOutcomes'] ?? []);
+        $controls = $this->indexedRows($result['negative_controls'] ?? null, $analysis['design_json']['negativeControlOutcomes'] ?? []);
         $informative = [];
         foreach ($controls as $id => $control) {
             RunEvidenceMismatch::check(array_key_exists('log_rr', $control) && array_key_exists('se_log_rr', $control), 'control measurements');
@@ -103,26 +96,56 @@ final readonly class RunEstimationEvidence
             }
         }
 
-        return $this->contrastMetrics($diagnostics) + [
-            'outcome_diagnostics' => $diagnostics, 'control_distribution' => $informative,
+        return $diagnostics + [
+            'control_distribution' => $informative,
             'informative_negative_controls' => count($informative),
         ];
     }
 
     /**
-     * Provisional aggregation: every outcome must satisfy the frozen S5 limits.
+     * Evaluate only the outcomes bound to this analysis at lock. A secondary
+     * with incomplete data stays blinded independently of its siblings.
      *
-     * @param  list<array{outcome_id: int, ps_auc: float, equipoise: float, max_smd_after: float}>  $diagnostics
-     * @return array<string, float|int>
+     * @param  array<string, mixed>  $contract
+     * @return array{outcome_diagnostics: list<array<string, mixed>>, eligible_outcome_ids: list<int>}
      */
-    private function contrastMetrics(array $diagnostics): array
+    public function outcomeDiagnostics(array $contract, int $link, mixed $observed): array
     {
-        RunEvidenceMismatch::check($diagnostics !== [], 'outcome diagnostics');
+        $contrast = array_column($contract['contrasts'], 'key', 'study_analysis_id')[$link];
+        $ids = array_column($contract['bindings']['analyses'], 'outcome_cohort_ids', 'study_analysis_id')[$link];
+        $keys = array_column($contract['outcomes'], 'key', 'cohort_definition_id');
+        $primary = $contrast === $contract['primary_contrast_key'] ? $contract['primary_outcome_key'] : null;
+        $rows = $this->indexedRows($observed, $ids, allowMissing: true);
+        $diagnostics = $eligible = [];
+        foreach ($ids as $id) {
+            $row = $rows[$id] ?? [];
+            $metrics = ['outcome_id' => $id, 'outcome_key' => $keys[$id]];
+            $missing = [];
+            foreach (['ps_auc', 'equipoise', 'max_smd_after'] as $field) {
+                if (! isset($row[$field])) {
+                    $missing[] = $field;
+
+                    continue;
+                }
+                $metrics[$field] = $field === 'max_smd_after'
+                    ? RunEvidenceMismatch::number($row[$field], 'maximum adjusted SMD')
+                    : RunEvidenceMismatch::probability($row[$field], $field);
+                RunEvidenceMismatch::check($metrics[$field] >= 0, $field);
+            }
+            $decision = GateThresholdEvaluator::evaluate(GateStage::StudyDiagnostics, $metrics, $contract['s5']);
+            RunEvidenceMismatch::check($decision['complete'] || $keys[$id] !== $primary, 'primary outcome diagnostics');
+            $diagnostics[] = $metrics + [
+                'status' => $decision['complete'] ? $decision['status']->value : 'incomplete',
+                'reasons' => $missing === [] ? $decision['reasons'] : ['Missing '.implode(', ', $missing).'.'],
+            ];
+            if ($decision['status'] === GateStatus::Passed) {
+                $eligible[$keys[$id]] = $id;
+            }
+        }
 
         return [
-            'ps_auc' => max(array_column($diagnostics, 'ps_auc')),
-            'max_smd_after' => max(array_column($diagnostics, 'max_smd_after')),
-            'equipoise' => min(array_column($diagnostics, 'equipoise')),
+            'outcome_diagnostics' => $diagnostics,
+            'eligible_outcome_ids' => $primary === null || isset($eligible[$primary]) ? array_values($eligible) : [],
         ];
     }
 
@@ -161,9 +184,10 @@ final readonly class RunEstimationEvidence
      * Keep only typed calibration inputs in protected item storage. A broken
      * calibration cannot erase valid S5 diagnostics, but must block S6.
      *
+     * @param  list<int>  $eligibleIds
      * @return array<string, mixed>|null
      */
-    public function calibrationArtifact(StudyRunItem $item, mixed $artifact): ?array
+    public function calibrationArtifact(StudyRunItem $item, mixed $artifact, array $eligibleIds): ?array
     {
         if (! is_array($artifact) || isset($artifact['error']) || ($artifact['execution_ref'] ?? null) !== $item->input_digest
             || ! in_array($artifact['status'] ?? null, ['completed', 'insufficient_controls'], true)
@@ -181,9 +205,17 @@ final readonly class RunEstimationEvidence
         }
         $retained['control_design'] = $controlDesign;
         $retained['calibrated_estimates'] = [];
+        $remaining = array_fill_keys($item->expected_input_json['analysis']['outcome_cohort_ids'], true);
         foreach ($artifact['calibrated_estimates'] as $estimate) {
-            if (! is_array($estimate) || isset($estimate['error']) || ($estimate['calibrated'] ?? null) !== true
-                || ! is_int($estimate['outcome_id'] ?? null)) {
+            $id = $estimate['outcome_id'] ?? null;
+            if (! is_int($id) || ! isset($remaining[$id])) {
+                return null;
+            }
+            unset($remaining[$id]);
+            if (! in_array($id, $eligibleIds, true)) {
+                continue; // Never retain an effect for a blinded outcome.
+            }
+            if (isset($estimate['error']) || ($estimate['calibrated'] ?? null) !== true) {
                 return null;
             }
             $row = ['outcome_id' => $estimate['outcome_id'], 'calibrated' => true];
@@ -201,7 +233,7 @@ final readonly class RunEstimationEvidence
     }
 
     /**
-     * @param  array<int, string>  $keys  Outcome definition ID => locked outcome key.
+     * @param  array<int, string>  $keys  S5-eligible definition ID => locked outcome key.
      * @return array{metrics: array<string, mixed>, rows: array<string, array<string, mixed>>}
      */
     public function calibration(StudyRunItem $item, array $keys): array
@@ -223,7 +255,7 @@ final readonly class RunEstimationEvidence
             return ['metrics' => $metrics + ['status' => 'insufficient_controls'], 'rows' => []];
         }
         RunEvidenceMismatch::check(($artifact['status'] ?? null) === 'completed', 'completed calibration');
-        $estimates = $this->exactRows($artifact['calibrated_estimates'] ?? null, $item->expected_input_json['analysis']['outcome_cohort_ids']);
+        $estimates = $this->indexedRows($artifact['calibrated_estimates'] ?? null, array_keys($keys));
         $rows = [];
         foreach ($estimates as $id => $estimate) {
             $hr = RunEvidenceMismatch::number($estimate['calibrated_hr'] ?? null, 'calibrated effect');
@@ -245,11 +277,11 @@ final readonly class RunEstimationEvidence
      * @param  list<int>  $ids
      * @return array<int, array<string, mixed>>
      */
-    private function exactRows(mixed $rows, array $ids): array
+    private function indexedRows(mixed $rows, array $ids, bool $allowMissing = false): array
     {
         $expected = array_fill_keys($ids, true);
         RunEvidenceMismatch::check(is_array($rows) && array_is_list($rows)
-            && count($rows) === count($expected) && count($ids) === count($expected), 'outcome set');
+            && ($allowMissing || count($rows) === count($expected)) && count($ids) === count($expected), 'outcome set');
         $found = [];
         foreach ($rows as $row) {
             $id = $row['outcome_id'] ?? null;
