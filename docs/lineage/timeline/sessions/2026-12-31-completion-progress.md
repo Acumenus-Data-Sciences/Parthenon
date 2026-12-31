@@ -23,6 +23,8 @@ related_prs:
   - 391
   - 392
   - 393
+  - 394
+  - 395
 ---
 
 # Parthenon Completion Progress Log
@@ -33,6 +35,40 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 13:22 UTC — M3.1 Phase 1a-ui PR #395 opened in review (`77b01f9a5`)
+
+- **M3.1 Phase 1a-ui (Design-lock contract editor):** Status **PR open / in
+  review** (M3.1 remains unchecked; `1c` held for owner and lead).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 395` at
+    13:21 UTC):**
+    - PR [#395](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/395)
+      (`feat/study-design-execution-editor` → `main`, head `77b01f9a5`, title
+      `feat(studies): review primary hypotheses and required sites before
+      design lock (M3.1 phase 1a-ui)`) is `OPEN`, `isDraft: false`.
+    - Confirmed 14 frontend-only files (`StudyExecutionContractEditor.tsx`,
+      `StudyDesignLockPanel.tsx`, `StudyDesignWorkbench.tsx`,
+      `LockLaunchpad.tsx`, helpers, hooks, types, tests, and
+      `studyExecutionResources.ts`) — zero backend/schema/migration changes.
+    - Hosted CI started (`10 IN_PROGRESS`, `4 QUEUED`, `2 SKIPPED`, 0 failures).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `8dabf1dc-4945-4ea3-9d91-c1db348b68b3`):**
+    - Built independently off `3b95cb560`: shared v1/v2 editor across 11
+      locales with explicit primary, enumerated secondaries, all required
+      sites, S5/S6 rationale, server digest, and field errors; v2 counts
+      verified imported analyses including characterization; dirty or
+      unavailable readiness blocks Lock and confirmation; HTTP 422 refreshes
+      site/analysis data.
+    - Local verification passed: `ESLint --max-warnings=0`, `tsc -b`, Vite
+      build (existing large-chunk warning), git hooks, `graphify update .`, and
+      `vitest run --maxWorkers=4` across studies, i18n, and `FhirExportPage`
+      (`240` tests / `28` files, including `35` new).
+    - Playwright Chromium with real Laravel test routes and disposable PG16
+      (mocked app shell, synthetic transactions rolled back): v1/v2
+      second-outcome two-site save/lock/digest passed at `1440px` and `390px`;
+      post-readiness required-site withdrawal → HTTP 422 → explicit removal &
+      re-review → success passed on both screens; Arabic RTL review and scoped
+      axe checks passed. No schema or execution changes.
 
 ### 13:20 UTC — M3.1 Phase 1b PR #393 synced with `main` (`e597db006`, `MERGEABLE`); still held for owner decision
 
