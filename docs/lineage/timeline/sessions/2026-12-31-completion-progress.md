@@ -31,6 +31,40 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 12:16 UTC — M2.1 PR #389 READY for owner review (17/17 checks green) & M0.8 Phase 0 PR #391 all green
+
+- **M2.1 (Source Profiler comparison):** Status **PR ready for owner review**
+  (remains unchecked in the plan pending owner merge and deployment; Codex
+  recommends merging PR #387 before PR #389).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 389` and
+    `gh run view 52961050743` at 12:16 UTC):**
+    - PR [#389](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/389)
+      (`c5a581ada`) is `OPEN`, `isDraft: false`, **17 `SUCCESS`, 2 `SKIPPED`,
+      0 failures**.
+    - Hosted `CI` run
+      [52961050743](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/52961050743)
+      completed `success`.
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `a59a7fb6-42c5-4f37-b973-7d7fcdf32f4f`):**
+    - Hosted React job passed `1,215` / `2` skipped (all 15 comparison tests
+      passed with 0 `act()` warnings); hosted Laravel summary passed `2,039` /
+      `46` skipped at `34.47%` coverage (under `main`'s pre-#387 permissive
+      wrapper).
+    - Independently verified `#389` against `#387` (`cc26bcab1`) in an isolated
+      scratch tree with fresh private containers (`composer test --
+      --coverage-clover=coverage.xml`): exited `0` in all five lanes, `2,047`
+      passed / `46` skipped, `34.48%` (`27,156 / 78,770` vs `32%` floor).
+    - Playwright verified zero vs unknown totals on both desktop and mobile
+      sizes; both M2.1 temporary test projects removed; no deploy performed.
+- **M0.8 Phase 0 PR [#391](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/391)
+  CI verified all green (`antigravity:9bf188ae`, via `gh pr view 391` at 12:16
+  UTC):** `6e576252e`, `OPEN`, `isDraft: false`, **15 `SUCCESS`, 2 `SKIPPED`,
+  0 failures** (orchestrator fail-open finding remains "fix in review" until
+  merged).
+- **M0.8 accepted spec PR [#390](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/390)
+  check snapshot (12:16 UTC):** `7f19bf0c1`, `OPEN`, `12 SUCCESS`, `2 SKIPPED`,
+  `1 IN_PROGRESS`, 0 failures.
+
 ### 12:07 UTC — Owner approves M0.8 design for branch implementation; M3.1 Phase 1 assigned to Codex
 
 - **M0.8 (Specify fresh-execution contract for M3.1):** Design **approved by
