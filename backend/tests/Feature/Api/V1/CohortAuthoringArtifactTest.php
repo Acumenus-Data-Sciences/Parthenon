@@ -22,7 +22,7 @@ function phase6ValidExpression(): array
 }
 
 it('exports an R authoring package with CirceR and Capr handoff files', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create']);
     $cohort = CohortDefinition::factory()->create([
         'author_id' => $user->id,
         'name' => 'Cardiac structural disorders',
@@ -51,7 +51,7 @@ it('exports an R authoring package with CirceR and Capr handoff files', function
 });
 
 it('exports a CirceR script that embeds the canonical cohort expression', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create']);
     $cohort = CohortDefinition::factory()->create([
         'author_id' => $user->id,
         'name' => 'Hemodynamic disorders',
@@ -72,7 +72,7 @@ it('exports a CirceR script that embeds the canonical cohort expression', functi
 });
 
 it('imports a CirceR artifact and suffixes duplicate cohort names', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create']);
     $cohort = CohortDefinition::factory()->create([
         'author_id' => $user->id,
         'name' => 'Cardiovascular hemodynamic disorders',
@@ -101,7 +101,7 @@ it('imports a CirceR artifact and suffixes duplicate cohort names', function () 
 });
 
 it('skips duplicate imports when requested', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create']);
     $cohort = CohortDefinition::factory()->create([
         'author_id' => $user->id,
         'name' => 'Duplicate managed cohort',
@@ -129,7 +129,7 @@ it('skips duplicate imports when requested', function () {
 });
 
 it('rejects unsupported authoring artifact formats', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['cohorts.view', 'cohorts.create']);
     $cohort = CohortDefinition::factory()->create([
         'author_id' => $user->id,
         'expression_json' => phase6ValidExpression(),

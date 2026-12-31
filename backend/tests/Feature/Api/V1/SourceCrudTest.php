@@ -11,7 +11,7 @@ it('requires authentication to list sources', function () {
 });
 
 it('creates a source with daimons', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['sources.view', 'sources.create', 'sources.edit', 'sources.delete']);
 
     $response = $this->actingAs($user)
         ->postJson('/api/v1/sources', [
@@ -35,7 +35,7 @@ it('creates a source with daimons', function () {
 });
 
 it('validates unique source key', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['sources.view', 'sources.create', 'sources.edit', 'sources.delete']);
 
     // Create first source
     $this->actingAs($user)
@@ -59,7 +59,7 @@ it('validates unique source key', function () {
 });
 
 it('validates daimon type values', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['sources.view', 'sources.create', 'sources.edit', 'sources.delete']);
 
     $this->actingAs($user)
         ->postJson('/api/v1/sources', [
@@ -75,7 +75,7 @@ it('validates daimon type values', function () {
 });
 
 it('lists sources', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['sources.view', 'sources.create', 'sources.edit', 'sources.delete']);
 
     $this->actingAs($user)
         ->postJson('/api/v1/sources', [
@@ -94,7 +94,7 @@ it('lists sources', function () {
 });
 
 it('deletes a source', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['sources.view', 'sources.create', 'sources.edit', 'sources.delete']);
 
     $response = $this->actingAs($user)
         ->postJson('/api/v1/sources', [

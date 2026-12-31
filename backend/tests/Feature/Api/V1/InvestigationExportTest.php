@@ -12,7 +12,7 @@ uses(RefreshDatabase::class);
 // ── Export JSON ───────────────────────────────────────────────────────────────
 
 it('exports investigation as JSON with correct structure', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create([
         'title' => 'CKD Study',
         'research_question' => 'Does intervention reduce progression?',
@@ -50,8 +50,8 @@ it('exports investigation as JSON with correct structure', function () {
 });
 
 it('export JSON returns 403 for non-owner', function () {
-    $owner = User::factory()->create();
-    $other = User::factory()->create();
+    $owner = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
+    $other = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Private', 'owner_id' => $owner->id, 'status' => 'draft']);
 
     $this->actingAs($other)->getJson("/api/v1/investigations/{$inv->id}/export/json")
@@ -61,7 +61,7 @@ it('export JSON returns 403 for non-owner', function () {
 // ── Export PDF ────────────────────────────────────────────────────────────────
 
 it('exports investigation as PDF or HTML fallback', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create([
         'title' => 'SGLT2i Study',
         'owner_id' => $user->id,
@@ -84,8 +84,8 @@ it('exports investigation as PDF or HTML fallback', function () {
 });
 
 it('export PDF returns 403 for non-owner', function () {
-    $owner = User::factory()->create();
-    $other = User::factory()->create();
+    $owner = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
+    $other = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Private', 'owner_id' => $owner->id, 'status' => 'draft']);
 
     $this->actingAs($other)->getJson("/api/v1/investigations/{$inv->id}/export/pdf")
@@ -95,7 +95,7 @@ it('export PDF returns 403 for non-owner', function () {
 // ── Versions ──────────────────────────────────────────────────────────────────
 
 it('creates a manual version snapshot via POST', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create([
         'title' => 'Study A',
         'owner_id' => $user->id,
@@ -116,7 +116,7 @@ it('creates a manual version snapshot via POST', function () {
 });
 
 it('increments version_number on successive snapshots', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Study B', 'owner_id' => $user->id, 'status' => 'active']);
 
     $this->actingAs($user)->postJson("/api/v1/investigations/{$inv->id}/versions")->assertStatus(201);
@@ -127,7 +127,7 @@ it('increments version_number on successive snapshots', function () {
 });
 
 it('lists versions ordered by version_number descending', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Study C', 'owner_id' => $user->id, 'status' => 'active']);
 
     InvestigationVersion::create([
@@ -153,7 +153,7 @@ it('lists versions ordered by version_number descending', function () {
 });
 
 it('retrieves a specific version by version number', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Study D', 'owner_id' => $user->id, 'status' => 'active']);
 
     InvestigationVersion::create([
@@ -171,7 +171,7 @@ it('retrieves a specific version by version number', function () {
 });
 
 it('returns 404 for missing version number', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Study E', 'owner_id' => $user->id, 'status' => 'active']);
 
     $this->actingAs($user)->getJson("/api/v1/investigations/{$inv->id}/versions/99")
@@ -179,7 +179,7 @@ it('returns 404 for missing version number', function () {
 });
 
 it('auto-creates version when investigation is marked complete', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Study F', 'owner_id' => $user->id, 'status' => 'active']);
 
     expect(InvestigationVersion::where('investigation_id', $inv->id)->count())->toBe(0);
@@ -195,8 +195,8 @@ it('auto-creates version when investigation is marked complete', function () {
 });
 
 it('versions endpoint returns 403 for non-owner', function () {
-    $owner = User::factory()->create();
-    $other = User::factory()->create();
+    $owner = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
+    $other = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Private', 'owner_id' => $owner->id, 'status' => 'draft']);
 
     $this->actingAs($other)->getJson("/api/v1/investigations/{$inv->id}/versions")

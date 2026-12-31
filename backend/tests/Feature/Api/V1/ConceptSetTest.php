@@ -12,7 +12,7 @@ it('requires authentication to list concept sets', function () {
 });
 
 it('creates a concept set', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['concept-sets.view', 'concept-sets.create']);
 
     $response = $this->actingAs($user)
         ->postJson('/api/v1/concept-sets', [
@@ -31,7 +31,7 @@ it('creates a concept set', function () {
 });
 
 it('validates required name on creation', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['concept-sets.view', 'concept-sets.create']);
 
     $this->actingAs($user)
         ->postJson('/api/v1/concept-sets', [
@@ -41,7 +41,7 @@ it('validates required name on creation', function () {
 });
 
 it('lists concept sets with pagination', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['concept-sets.view', 'concept-sets.create']);
 
     ConceptSet::factory()->count(3)->create(['author_id' => $user->id]);
 
@@ -53,7 +53,7 @@ it('lists concept sets with pagination', function () {
 });
 
 it('shows a concept set with items', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['concept-sets.view', 'concept-sets.create']);
     $conceptSet = ConceptSet::factory()->create(['author_id' => $user->id]);
 
     $response = $this->actingAs($user)
@@ -65,7 +65,7 @@ it('shows a concept set with items', function () {
 });
 
 it('updates a concept set', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['concept-sets.view', 'concept-sets.create']);
     $conceptSet = ConceptSet::factory()->create(['author_id' => $user->id]);
 
     $this->actingAs($user)
@@ -77,7 +77,7 @@ it('updates a concept set', function () {
 });
 
 it('deletes a concept set', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['concept-sets.view', 'concept-sets.create']);
     $conceptSet = ConceptSet::factory()->create(['author_id' => $user->id]);
 
     $this->actingAs($user)
@@ -89,7 +89,7 @@ it('deletes a concept set', function () {
 });
 
 it('adds an item to a concept set', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['concept-sets.view', 'concept-sets.create']);
     $conceptSet = ConceptSet::factory()->create(['author_id' => $user->id]);
 
     $this->actingAs($user)
@@ -110,7 +110,7 @@ it('adds an item to a concept set', function () {
 });
 
 it('removes an item from a concept set', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['concept-sets.view', 'concept-sets.create']);
     $conceptSet = ConceptSet::factory()->create(['author_id' => $user->id]);
 
     $item = $conceptSet->items()->create([

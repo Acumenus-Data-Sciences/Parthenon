@@ -8,7 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 it('creates a pin for an investigation', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'active']);
 
     $response = $this->actingAs($user)->postJson("/api/v1/investigations/{$inv->id}/pins", [
@@ -24,7 +24,7 @@ it('creates a pin for an investigation', function () {
 });
 
 it('lists pins for an investigation', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'active']);
 
     EvidencePin::create([
@@ -42,7 +42,7 @@ it('lists pins for an investigation', function () {
 });
 
 it('updates a pin', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'active']);
     $pin = EvidencePin::create([
         'investigation_id' => $inv->id,
@@ -62,7 +62,7 @@ it('updates a pin', function () {
 });
 
 it('deletes a pin', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'active']);
     $pin = EvidencePin::create([
         'investigation_id' => $inv->id,
@@ -79,7 +79,7 @@ it('deletes a pin', function () {
 });
 
 it('rejects invalid domain', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'active']);
 
     $response = $this->actingAs($user)->postJson("/api/v1/investigations/{$inv->id}/pins", [
@@ -93,7 +93,7 @@ it('rejects invalid domain', function () {
 });
 
 it('auto-increments sort_order within a section', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'active']);
 
     $this->actingAs($user)->postJson("/api/v1/investigations/{$inv->id}/pins", [

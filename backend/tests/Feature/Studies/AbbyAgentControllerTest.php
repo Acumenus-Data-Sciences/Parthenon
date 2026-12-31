@@ -11,7 +11,7 @@ uses(RefreshDatabase::class);
 it('starts a abby agent session for a study collaborator and calls the AI harness', function () {
     Http::fake(['*/agent/sessions' => Http::response(['ok' => true], 200)]);
 
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['studies.view', 'studies.edit']);
     $study = Study::create(['title' => 'HTN study', 'created_by' => $user->id, 'status' => 'draft']);
 
     $resp = $this->actingAs($user)->postJson("/api/v1/studies/{$study->slug}/agent/sessions");
@@ -41,7 +41,7 @@ it('passes through a reads-only CE deployment provider + actions flag', function
         'actions_enabled' => false,
     ], 200)]);
 
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['studies.view', 'studies.edit']);
     $study = Study::create(['title' => 'CE study', 'created_by' => $user->id, 'status' => 'draft']);
 
     $resp = $this->actingAs($user)->postJson("/api/v1/studies/{$study->slug}/agent/sessions");
@@ -54,8 +54,8 @@ it('passes through a reads-only CE deployment provider + actions flag', function
 it('rejects a non-collaborator with 404 and never calls the agent service', function () {
     Http::fake();
 
-    $owner = User::factory()->create();
-    $intruder = User::factory()->create();
+    $owner = User::factory()->create()->givePermissionTo(['studies.view', 'studies.edit']);
+    $intruder = User::factory()->create()->givePermissionTo(['studies.view', 'studies.edit']);
     $study = Study::create(['title' => 'HTN study', 'created_by' => $owner->id, 'status' => 'draft']);
 
     $this->actingAs($intruder)
@@ -69,7 +69,7 @@ it('rejects a non-collaborator with 404 and never calls the agent service', func
 it('returns 503 and marks the session errored when the agent service is down', function () {
     Http::fake(['*/agent/sessions' => Http::response(null, 500)]);
 
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['studies.view', 'studies.edit']);
     $study = Study::create(['title' => 'HTN study', 'created_by' => $user->id, 'status' => 'draft']);
 
     $this->actingAs($user)
@@ -88,7 +88,7 @@ it('forwards a message to the agent turn endpoint', function () {
         '*/turn' => Http::response(['ok' => true], 202),
     ]);
 
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['studies.view', 'studies.edit']);
     $study = Study::create(['title' => 'HTN study', 'created_by' => $user->id, 'status' => 'draft']);
     $session = AgentSession::create([
         'profile' => 'abby',

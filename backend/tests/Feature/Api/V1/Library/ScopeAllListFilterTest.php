@@ -73,6 +73,7 @@ class ScopeAllListFilterTest extends TestCase
     public function test_drafts_default_to_owner_only_for_non_super_admin(): void
     {
         $alice = User::factory()->create();
+        $alice->givePermissionTo('concept-sets.view');
         $other = User::factory()->create();
 
         ConceptSet::factory()->create(['author_id' => $alice->id, 'status' => 'draft', 'name' => 'MyDraft']);
@@ -110,6 +111,7 @@ class ScopeAllListFilterTest extends TestCase
     public function test_active_tab_shows_other_users_active_for_normal_users(): void
     {
         $alice = User::factory()->create();
+        $alice->givePermissionTo('concept-sets.view');
         $other = User::factory()->create();
 
         ConceptSet::factory()->create(['author_id' => $other->id, 'status' => 'active', 'name' => 'PublicActive']);

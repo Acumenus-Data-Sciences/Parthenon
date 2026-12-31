@@ -235,34 +235,45 @@ Route::prefix('v1')->group(function () {
         Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
 
         // Jobs
-        Route::get('/jobs', [JobController::class, 'index']);
-        Route::get('/jobs/{jobId}', [JobController::class, 'show'])->whereNumber('jobId');
-        Route::post('/jobs/{jobId}/retry', [JobController::class, 'retry'])->whereNumber('jobId');
-        Route::post('/jobs/{jobId}/cancel', [JobController::class, 'cancel'])->whereNumber('jobId');
+        Route::get('/jobs', [JobController::class, 'index'])->middleware('permission:jobs.view');
+        Route::get('/jobs/{jobId}', [JobController::class, 'show'])->middleware('permission:jobs.view')->whereNumber('jobId');
+        Route::post('/jobs/{jobId}/retry', [JobController::class, 'retry'])->middleware('permission:jobs.cancel')->whereNumber('jobId');
+        Route::post('/jobs/{jobId}/cancel', [JobController::class, 'cancel'])->middleware('permission:jobs.cancel')->whereNumber('jobId');
 
         // Global search (across Solr cores: vocabulary, cohorts, studies)
         Route::get('/search', [GlobalSearchController::class, 'search']);
 
         // Claims search (Solr-powered)
-        Route::get('/claims/search', [ClaimsSearchController::class, 'search']);
+        Route::get('/claims/search', [ClaimsSearchController::class, 'search'])->middleware('permission:profiles.view');
 
         // Achilles analysis search (across all sources, Solr-powered)
-        Route::get('/analyses/search', [AchillesController::class, 'searchAnalyses']);
+        Route::get('/analyses/search', [AchillesController::class, 'searchAnalyses'])->middleware('permission:analyses.view');
 
         // Sources — custom routes BEFORE apiResource to avoid route shadowing
-        Route::post('sources/import-webapi', [SourceController::class, 'importWebApi']);
-        Route::post('sources/test-connection', [SourceController::class, 'testConnection']);
-        Route::put('sources/{source}/set-default', [SourceController::class, 'setDefault']);
-        Route::delete('sources/default', [SourceController::class, 'clearDefault']);
-        Route::apiResource('sources', SourceController::class);
+        Route::post('sources/import-webapi', [SourceController::class, 'importWebApi'])->middleware('permission:sources.create');
+        Route::post('sources/test-connection', [SourceController::class, 'testConnection'])->middleware('permission:sources.create');
+        Route::put('sources/{source}/set-default', [SourceController::class, 'setDefault'])->middleware('permission:sources.edit');
+        Route::delete('sources/default', [SourceController::class, 'clearDefault'])->middleware('permission:sources.edit');
+        Route::apiResource('sources', SourceController::class)
+            ->only(['index', 'show'])
+            ->middleware('permission:sources.view');
+        Route::apiResource('sources', SourceController::class)
+            ->only(['store'])
+            ->middleware('permission:sources.create');
+        Route::apiResource('sources', SourceController::class)
+            ->only(['update'])
+            ->middleware('permission:sources.edit');
+        Route::apiResource('sources', SourceController::class)
+            ->only(['destroy'])
+            ->middleware('permission:sources.delete');
 
         // Vocabulary
-        Route::get('/vocabulary/search', [VocabularyController::class, 'search']);
-        Route::get('/vocabulary/suggest', [VocabularyController::class, 'suggest']);
-        Route::get('/vocabulary/concepts/{id}', [VocabularyController::class, 'show']);
-        Route::get('/vocabulary/concepts/{id}/relationships', [VocabularyController::class, 'relationships']);
-        Route::get('/vocabulary/concepts/{id}/ancestors', [VocabularyController::class, 'ancestors']);
-        Route::post('/vocabulary/semantic-search', [VocabularyController::class, 'semanticSearch']);
+        Route::get('/vocabulary/search', [VocabularyController::class, 'search'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/suggest', [VocabularyController::class, 'suggest'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/concepts/{id}', [VocabularyController::class, 'show'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/concepts/{id}/relationships', [VocabularyController::class, 'relationships'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/concepts/{id}/ancestors', [VocabularyController::class, 'ancestors'])->middleware('permission:vocabulary.view');
+        Route::post('/vocabulary/semantic-search', [VocabularyController::class, 'semanticSearch'])->middleware('permission:vocabulary.view');
 
         // Ingestion
         Route::post('/ingestion/upload', [IngestionController::class, 'upload'])
@@ -640,60 +651,70 @@ Route::prefix('v1')->group(function () {
         });
 
         // Concept Sets — static routes BEFORE apiResource (avoid wildcard clash)
-        Route::post('/concept-sets/import', [ConceptSetController::class, 'import']);
-        Route::get('/concept-sets/stats', [ConceptSetController::class, 'stats']);
-        Route::get('/concept-sets/tags', [ConceptSetController::class, 'tags']);
-        Route::post('/concept-sets/from-bundle', [ConceptSetController::class, 'createFromBundle']);
-        Route::apiResource('concept-sets', ConceptSetController::class);
-        Route::get('/concept-sets/{concept_set}/export', [ConceptSetController::class, 'export']);
-        Route::get('/concept-sets/{concept_set}/resolve', [ConceptSetController::class, 'resolve']);
-        Route::post('/concept-sets/{concept_set}/copy', [ConceptSetController::class, 'copy']);
-        Route::put('/concept-sets/{concept_set}/items/bulk', [ConceptSetController::class, 'bulkUpdateItems']);
-        Route::post('/concept-sets/{concept_set}/items', [ConceptSetController::class, 'addItem']);
-        Route::put('/concept-sets/{concept_set}/items/{item}', [ConceptSetController::class, 'updateItem']);
-        Route::delete('/concept-sets/{concept_set}/items/{item}', [ConceptSetController::class, 'removeItem']);
+        Route::post('/concept-sets/import', [ConceptSetController::class, 'import'])->middleware('permission:concept-sets.create');
+        Route::get('/concept-sets/stats', [ConceptSetController::class, 'stats'])->middleware('permission:concept-sets.view');
+        Route::get('/concept-sets/tags', [ConceptSetController::class, 'tags'])->middleware('permission:concept-sets.view');
+        Route::post('/concept-sets/from-bundle', [ConceptSetController::class, 'createFromBundle'])->middleware('permission:concept-sets.create');
+        Route::apiResource('concept-sets', ConceptSetController::class)
+            ->only(['index', 'show'])
+            ->middleware('permission:concept-sets.view');
+        Route::apiResource('concept-sets', ConceptSetController::class)
+            ->only(['store', 'update', 'destroy'])
+            ->middleware('permission:concept-sets.create');
+        Route::get('/concept-sets/{concept_set}/export', [ConceptSetController::class, 'export'])->middleware('permission:concept-sets.view');
+        Route::get('/concept-sets/{concept_set}/resolve', [ConceptSetController::class, 'resolve'])->middleware('permission:concept-sets.view');
+        Route::post('/concept-sets/{concept_set}/copy', [ConceptSetController::class, 'copy'])->middleware('permission:concept-sets.create');
+        Route::put('/concept-sets/{concept_set}/items/bulk', [ConceptSetController::class, 'bulkUpdateItems'])->middleware('permission:concept-sets.create');
+        Route::post('/concept-sets/{concept_set}/items', [ConceptSetController::class, 'addItem'])->middleware('permission:concept-sets.create');
+        Route::put('/concept-sets/{concept_set}/items/{item}', [ConceptSetController::class, 'updateItem'])->middleware('permission:concept-sets.create');
+        Route::delete('/concept-sets/{concept_set}/items/{item}', [ConceptSetController::class, 'removeItem'])->middleware('permission:concept-sets.create');
 
         // Enhanced Vocabulary
-        Route::get('/vocabulary/compare', [VocabularyController::class, 'compare']);
-        Route::get('/vocabulary/groupings', [VocabularyController::class, 'groupings']);
-        Route::get('/vocabulary/groupings/prevalence', [VocabularyController::class, 'groupingPrevalence']);
-        Route::get('/vocabulary/tree', [VocabularyController::class, 'tree']);
-        Route::get('/vocabulary/concepts/{id}/descendants', [VocabularyController::class, 'descendants']);
-        Route::get('/vocabulary/concepts/{id}/hierarchy', [VocabularyController::class, 'hierarchy']);
-        Route::get('/vocabulary/concepts/{id}/maps-from', [VocabularyController::class, 'mapsFrom']);
-        Route::get('/vocabulary/domains', [VocabularyController::class, 'domains']);
-        Route::get('/vocabulary/vocabularies-list', [VocabularyController::class, 'vocabularies']);
+        Route::get('/vocabulary/compare', [VocabularyController::class, 'compare'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/groupings', [VocabularyController::class, 'groupings'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/groupings/prevalence', [VocabularyController::class, 'groupingPrevalence'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/tree', [VocabularyController::class, 'tree'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/concepts/{id}/descendants', [VocabularyController::class, 'descendants'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/concepts/{id}/hierarchy', [VocabularyController::class, 'hierarchy'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/concepts/{id}/maps-from', [VocabularyController::class, 'mapsFrom'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/domains', [VocabularyController::class, 'domains'])->middleware('permission:vocabulary.view');
+        Route::get('/vocabulary/vocabularies-list', [VocabularyController::class, 'vocabularies'])->middleware('permission:vocabulary.view');
 
         // Cohort Definitions — §9.2/9.4 static routes BEFORE apiResource (avoid wildcard clash)
-        Route::post('/cohort-definitions/import', [CohortDefinitionController::class, 'import']);
-        Route::post('/cohort-definitions/authoring/import', [CohortAuthoringArtifactController::class, 'import']);
-        Route::get('/cohort-definitions/tags', [CohortDefinitionController::class, 'tags']);
-        Route::get('/cohort-definitions/stats', [CohortDefinitionController::class, 'stats']);
-        Route::get('/cohort-definitions/domains', [CohortDefinitionController::class, 'domains']);
-        Route::post('/cohort-definitions/from-bundle', [CohortDefinitionController::class, 'createFromBundle']);
-        Route::post('/cohort-definitions/compare', [CohortDefinitionController::class, 'compare']);
-        Route::apiResource('cohort-definitions', CohortDefinitionController::class);
-        Route::get('/cohort-definitions/{cohortDefinition}/export', [CohortDefinitionController::class, 'export']);
-        Route::get('/cohort-definitions/{cohortDefinition}/authoring/export', [CohortAuthoringArtifactController::class, 'export']);
-        Route::post('/cohort-definitions/{cohortDefinition}/share', [CohortDefinitionController::class, 'share']);
-        Route::post('/cohort-definitions/{cohortDefinition}/generate', [CohortDefinitionController::class, 'generate']);
-        Route::get('/cohort-definitions/{cohortDefinition}/generations', [CohortDefinitionController::class, 'generations']);
-        Route::get('/cohort-definitions/{cohortDefinition}/generations/{generation}', [CohortDefinitionController::class, 'showGeneration']);
-        Route::get('/cohort-definitions/{cohortDefinition}/sql', [CohortDefinitionController::class, 'previewSql']);
-        Route::post('/cohort-definitions/{cohortDefinition}/copy', [CohortDefinitionController::class, 'copy']);
-        Route::post('/cohort-definitions/{cohortDefinition}/diagnostics', [CohortDefinitionController::class, 'diagnostics']);
-        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-validations', [PhenotypeValidationController::class, 'index']);
+        Route::post('/cohort-definitions/import', [CohortDefinitionController::class, 'import'])->middleware('permission:cohorts.create');
+        Route::post('/cohort-definitions/authoring/import', [CohortAuthoringArtifactController::class, 'import'])->middleware('permission:cohorts.create');
+        Route::get('/cohort-definitions/tags', [CohortDefinitionController::class, 'tags'])->middleware('permission:cohorts.view');
+        Route::get('/cohort-definitions/stats', [CohortDefinitionController::class, 'stats'])->middleware('permission:cohorts.view');
+        Route::get('/cohort-definitions/domains', [CohortDefinitionController::class, 'domains'])->middleware('permission:cohorts.view');
+        Route::post('/cohort-definitions/from-bundle', [CohortDefinitionController::class, 'createFromBundle'])->middleware('permission:cohorts.create');
+        Route::post('/cohort-definitions/compare', [CohortDefinitionController::class, 'compare'])->middleware('permission:cohorts.view');
+        Route::apiResource('cohort-definitions', CohortDefinitionController::class)
+            ->only(['index', 'show'])
+            ->middleware('permission:cohorts.view');
+        Route::apiResource('cohort-definitions', CohortDefinitionController::class)
+            ->only(['store', 'update', 'destroy'])
+            ->middleware('permission:cohorts.create');
+        Route::get('/cohort-definitions/{cohortDefinition}/export', [CohortDefinitionController::class, 'export'])->middleware('permission:cohorts.view');
+        Route::get('/cohort-definitions/{cohortDefinition}/authoring/export', [CohortAuthoringArtifactController::class, 'export'])->middleware('permission:cohorts.view');
+        Route::post('/cohort-definitions/{cohortDefinition}/share', [CohortDefinitionController::class, 'share'])->middleware('permission:cohorts.create');
+        Route::post('/cohort-definitions/{cohortDefinition}/generate', [CohortDefinitionController::class, 'generate'])->middleware('permission:cohorts.generate');
+        Route::get('/cohort-definitions/{cohortDefinition}/generations', [CohortDefinitionController::class, 'generations'])->middleware('permission:cohorts.view');
+        Route::get('/cohort-definitions/{cohortDefinition}/generations/{generation}', [CohortDefinitionController::class, 'showGeneration'])->middleware('permission:cohorts.view');
+        Route::get('/cohort-definitions/{cohortDefinition}/sql', [CohortDefinitionController::class, 'previewSql'])->middleware('permission:cohorts.view');
+        Route::post('/cohort-definitions/{cohortDefinition}/copy', [CohortDefinitionController::class, 'copy'])->middleware('permission:cohorts.create');
+        Route::post('/cohort-definitions/{cohortDefinition}/diagnostics', [CohortDefinitionController::class, 'diagnostics'])->middleware('permission:cohorts.generate');
+        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-validations', [PhenotypeValidationController::class, 'index'])->middleware('permission:cohorts.view');
         Route::post('/cohort-definitions/{cohortDefinition}/phenotype-validations', [PhenotypeValidationController::class, 'store'])
             ->middleware('permission:analyses.run');
-        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-promotions', [PhenotypeValidationController::class, 'promotions']);
-        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}', [PhenotypeValidationController::class, 'show']);
-        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}/adjudications', [PhenotypeValidationController::class, 'adjudications']);
+        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-promotions', [PhenotypeValidationController::class, 'promotions'])->middleware('permission:cohorts.view');
+        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}', [PhenotypeValidationController::class, 'show'])->middleware('permission:cohorts.view');
+        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}/adjudications', [PhenotypeValidationController::class, 'adjudications'])->middleware('permission:cohorts.view');
         Route::post('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}/sample', [PhenotypeValidationController::class, 'sample'])
             ->middleware('permission:analyses.run');
         Route::post('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}/review-state', [PhenotypeValidationController::class, 'updateReviewState'])
             ->middleware('permission:analyses.run');
-        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}/quality-summary', [PhenotypeValidationController::class, 'qualitySummary']);
-        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}/evidence-export', [PhenotypeValidationController::class, 'evidenceExport']);
+        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}/quality-summary', [PhenotypeValidationController::class, 'qualitySummary'])->middleware('permission:cohorts.view');
+        Route::get('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}/evidence-export', [PhenotypeValidationController::class, 'evidenceExport'])->middleware('permission:cohorts.view');
         Route::patch('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}/adjudications/{adjudication}', [PhenotypeValidationController::class, 'updateAdjudication'])
             ->middleware('permission:analyses.run');
         Route::post('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}/adjudications/{adjudication}/resolve', [PhenotypeValidationController::class, 'resolveAdjudication'])
@@ -702,8 +723,8 @@ Route::prefix('v1')->group(function () {
             ->middleware('permission:analyses.run');
         Route::post('/cohort-definitions/{cohortDefinition}/phenotype-validations/{validation}/promote', [PhenotypeValidationController::class, 'promote'])
             ->middleware('permission:analyses.run');
-        Route::post('/cohort-definitions/{cohortDefinition}/deprecate', [CohortDefinitionController::class, 'deprecate']);
-        Route::post('/cohort-definitions/{cohortDefinition}/restore-active', [CohortDefinitionController::class, 'restoreActive']);
+        Route::post('/cohort-definitions/{cohortDefinition}/deprecate', [CohortDefinitionController::class, 'deprecate'])->middleware('permission:cohorts.create');
+        Route::post('/cohort-definitions/{cohortDefinition}/restore-active', [CohortDefinitionController::class, 'restoreActive'])->middleware('permission:cohorts.create');
 
         // Phase 17 GENOMICS-08 — cohort PRS read API (histogram + CSV download)
         Route::get('/cohort-definitions/{id}/prs', [CohortPrsController::class, 'index'])
@@ -719,7 +740,7 @@ Route::prefix('v1')->group(function () {
             ->middleware(['permission:profiles.view', 'throttle:120,1']);
 
         // Analysis Stats (must be before resource routes)
-        Route::get('analyses/stats', AnalysisStatsController::class);
+        Route::get('analyses/stats', AnalysisStatsController::class)->middleware('permission:analyses.view');
 
         // ── Analyses (require analyses.view minimum, write ops need analyses.create/run) ──
         Route::middleware('permission:analyses.view')->group(function () {
@@ -842,38 +863,38 @@ Route::prefix('v1')->group(function () {
         // Study sub-resources
         Route::prefix('studies/{study}')->group(function () {
             // Sites
-            Route::get('sites', [StudySiteController::class, 'index']);
-            Route::post('sites', [StudySiteController::class, 'store']);
-            Route::get('sites/{site}', [StudySiteController::class, 'show']);
-            Route::put('sites/{site}', [StudySiteController::class, 'update']);
-            Route::delete('sites/{site}', [StudySiteController::class, 'destroy']);
+            Route::get('sites', [StudySiteController::class, 'index'])->middleware('permission:studies.view');
+            Route::post('sites', [StudySiteController::class, 'store'])->middleware('permission:studies.edit');
+            Route::get('sites/{site}', [StudySiteController::class, 'show'])->middleware('permission:studies.view');
+            Route::put('sites/{site}', [StudySiteController::class, 'update'])->middleware('permission:studies.edit');
+            Route::delete('sites/{site}', [StudySiteController::class, 'destroy'])->middleware('permission:studies.edit');
 
             // Team members
-            Route::get('team', [StudyTeamController::class, 'index']);
-            Route::post('team', [StudyTeamController::class, 'store']);
-            Route::put('team/{member}', [StudyTeamController::class, 'update']);
-            Route::delete('team/{member}', [StudyTeamController::class, 'destroy']);
+            Route::get('team', [StudyTeamController::class, 'index'])->middleware('permission:studies.view');
+            Route::post('team', [StudyTeamController::class, 'store'])->middleware('permission:studies.edit');
+            Route::put('team/{member}', [StudyTeamController::class, 'update'])->middleware('permission:studies.edit');
+            Route::delete('team/{member}', [StudyTeamController::class, 'destroy'])->middleware('permission:studies.edit');
 
             // Cohorts
-            Route::get('cohorts', [StudyCohortController::class, 'index']);
-            Route::post('cohorts', [StudyCohortController::class, 'store']);
-            Route::put('cohorts/{studyCohort}', [StudyCohortController::class, 'update']);
-            Route::delete('cohorts/{studyCohort}', [StudyCohortController::class, 'destroy']);
+            Route::get('cohorts', [StudyCohortController::class, 'index'])->middleware('permission:studies.view');
+            Route::post('cohorts', [StudyCohortController::class, 'store'])->middleware('permission:studies.edit');
+            Route::put('cohorts/{studyCohort}', [StudyCohortController::class, 'update'])->middleware('permission:studies.edit');
+            Route::delete('cohorts/{studyCohort}', [StudyCohortController::class, 'destroy'])->middleware('permission:studies.edit');
 
             // Milestones
-            Route::get('milestones', [StudyMilestoneController::class, 'index']);
-            Route::post('milestones', [StudyMilestoneController::class, 'store']);
-            Route::put('milestones/{milestone}', [StudyMilestoneController::class, 'update']);
-            Route::delete('milestones/{milestone}', [StudyMilestoneController::class, 'destroy']);
+            Route::get('milestones', [StudyMilestoneController::class, 'index'])->middleware('permission:studies.view');
+            Route::post('milestones', [StudyMilestoneController::class, 'store'])->middleware('permission:studies.edit');
+            Route::put('milestones/{milestone}', [StudyMilestoneController::class, 'update'])->middleware('permission:studies.edit');
+            Route::delete('milestones/{milestone}', [StudyMilestoneController::class, 'destroy'])->middleware('permission:studies.edit');
 
             // Artifacts
-            Route::get('artifacts', [StudyArtifactController::class, 'index']);
-            Route::post('artifacts', [StudyArtifactController::class, 'store']);
-            Route::put('artifacts/{studyArtifact}', [StudyArtifactController::class, 'update']);
+            Route::get('artifacts', [StudyArtifactController::class, 'index'])->middleware('permission:studies.view');
+            Route::post('artifacts', [StudyArtifactController::class, 'store'])->middleware('permission:studies.edit');
+            Route::put('artifacts/{studyArtifact}', [StudyArtifactController::class, 'update'])->middleware('permission:studies.edit');
             Route::post('artifacts/{studyArtifact}/shiny-launch', [StudyArtifactController::class, 'launchShiny'])
                 ->middleware('permission:studies.view');
-            Route::get('artifacts/{studyArtifact}/download', [StudyArtifactController::class, 'download']);
-            Route::delete('artifacts/{studyArtifact}', [StudyArtifactController::class, 'destroy']);
+            Route::get('artifacts/{studyArtifact}/download', [StudyArtifactController::class, 'download'])->middleware('permission:studies.view');
+            Route::delete('artifacts/{studyArtifact}', [StudyArtifactController::class, 'destroy'])->middleware('permission:studies.edit');
 
             // Reproducible study packages (Abby provenance spine, ADR-0020)
             Route::get('packages', [StudyPackageController::class, 'index'])
@@ -884,13 +905,13 @@ Route::prefix('v1')->group(function () {
                 ->middleware('permission:studies.view');
 
             // Results
-            Route::get('results', [StudyResultController::class, 'index']);
+            Route::get('results', [StudyResultController::class, 'index'])->middleware('permission:studies.view');
             Route::post('results/reproject', [StudyResultController::class, 'reproject'])
                 ->middleware('permission:studies.execute');
-            Route::get('results/{result}', [StudyResultController::class, 'show']);
+            Route::get('results/{result}', [StudyResultController::class, 'show'])->middleware('permission:studies.view');
             Route::post('results/{result}/shiny-launch', [StudyResultController::class, 'launchShiny'])
                 ->middleware('permission:studies.view');
-            Route::put('results/{result}', [StudyResultController::class, 'update']);
+            Route::put('results/{result}', [StudyResultController::class, 'update'])->middleware('permission:studies.edit');
 
             // Scientific gate ledger (Abby / ADR-0020 Phase 3)
             Route::get('gates', [StudyGateController::class, 'index'])
@@ -908,14 +929,14 @@ Route::prefix('v1')->group(function () {
 
             // Abby orchestrator agent (ADR-0020 Phase 5b)
             Route::post('agent/sessions', [AbbyAgentController::class, 'start'])
-                ->middleware('throttle:20,1');
+                ->middleware(['permission:studies.edit', 'throttle:20,1']);
             Route::post('agent/sessions/{agentSession}/messages', [AbbyAgentController::class, 'message'])
-                ->middleware('throttle:30,1');
+                ->middleware(['permission:studies.edit', 'throttle:30,1']);
             Route::post('agent/sessions/{agentSession}/approve', [AbbyAgentController::class, 'approve'])
-                ->middleware('throttle:60,1');
-            Route::get('agent/sessions/{agentSession}/snapshot', [AbbyAgentController::class, 'snapshot']);
+                ->middleware(['permission:studies.edit', 'throttle:60,1']);
+            Route::get('agent/sessions/{agentSession}/snapshot', [AbbyAgentController::class, 'snapshot'])->middleware('permission:studies.view');
             Route::post('agent/sessions/{agentSession}/ingest', [AbbyAgentController::class, 'ingest'])
-                ->middleware('throttle:120,1');
+                ->middleware(['permission:studies.edit', 'throttle:120,1']);
 
             // Manuscript synthesis (Abby / ADR-0020 Phase 6)
             Route::get('manuscript', [StudyManuscriptController::class, 'compose'])
@@ -927,13 +948,13 @@ Route::prefix('v1')->group(function () {
                 ->middleware('permission:studies.view');
 
             // Synthesis
-            Route::get('synthesis', [StudySynthesisController::class, 'index']);
-            Route::post('synthesis', [StudySynthesisController::class, 'store']);
-            Route::get('synthesis/{synthesis}', [StudySynthesisController::class, 'show']);
-            Route::delete('synthesis/{synthesis}', [StudySynthesisController::class, 'destroy']);
+            Route::get('synthesis', [StudySynthesisController::class, 'index'])->middleware('permission:studies.view');
+            Route::post('synthesis', [StudySynthesisController::class, 'store'])->middleware('permission:studies.edit');
+            Route::get('synthesis/{synthesis}', [StudySynthesisController::class, 'show'])->middleware('permission:studies.view');
+            Route::delete('synthesis/{synthesis}', [StudySynthesisController::class, 'destroy'])->middleware('permission:studies.edit');
 
             // Activity log (read-only)
-            Route::get('activity', [StudyActivityController::class, 'index']);
+            Route::get('activity', [StudyActivityController::class, 'index'])->middleware('permission:studies.view');
 
             // Study Design compiler foundation
             Route::prefix('design-sessions')->group(function () {
@@ -1030,8 +1051,8 @@ Route::prefix('v1')->group(function () {
         });
 
         // Negative Control Outcomes
-        Route::post('negative-controls/suggest', [NegativeControlController::class, 'suggest']);
-        Route::post('negative-controls/validate', [NegativeControlController::class, 'validateCandidates']);
+        Route::post('negative-controls/suggest', [NegativeControlController::class, 'suggest'])->middleware('permission:analyses.create');
+        Route::post('negative-controls/validate', [NegativeControlController::class, 'validateCandidates'])->middleware('permission:analyses.create');
 
         // Notification Preferences
         Route::get('user/notification-preferences', [NotificationPreferenceController::class, 'show']);
@@ -1080,19 +1101,19 @@ Route::prefix('v1')->group(function () {
             Route::get('/runs/{run}', [CareBundleController::class, 'run'])
                 ->middleware(['permission:care-bundles.view', 'throttle:120,1']);
 
-            Route::get('/', [CareGapController::class, 'index']);
-            Route::post('/', [CareGapController::class, 'store']);
-            Route::get('/{bundle}', [CareGapController::class, 'show']);
-            Route::put('/{bundle}', [CareGapController::class, 'update']);
-            Route::delete('/{bundle}', [CareGapController::class, 'destroy']);
+            Route::get('/', [CareGapController::class, 'index'])->middleware('permission:care-bundles.view');
+            Route::post('/', [CareGapController::class, 'store'])->middleware('permission:care-bundles.create');
+            Route::get('/{bundle}', [CareGapController::class, 'show'])->middleware('permission:care-bundles.view');
+            Route::put('/{bundle}', [CareGapController::class, 'update'])->middleware('permission:care-bundles.create');
+            Route::delete('/{bundle}', [CareGapController::class, 'destroy'])->middleware('permission:care-bundles.create');
 
-            Route::get('/{bundle}/measures', [CareGapController::class, 'measures']);
-            Route::post('/{bundle}/measures', [CareGapController::class, 'addMeasure']);
-            Route::delete('/{bundle}/measures/{measure}', [CareGapController::class, 'removeMeasure']);
+            Route::get('/{bundle}/measures', [CareGapController::class, 'measures'])->middleware('permission:care-bundles.view');
+            Route::post('/{bundle}/measures', [CareGapController::class, 'addMeasure'])->middleware('permission:care-bundles.create');
+            Route::delete('/{bundle}/measures/{measure}', [CareGapController::class, 'removeMeasure'])->middleware('permission:care-bundles.create');
 
-            Route::post('/{bundle}/evaluate', [CareGapController::class, 'evaluate']);
-            Route::get('/{bundle}/evaluations', [CareGapController::class, 'evaluations']);
-            Route::get('/{bundle}/evaluations/{evaluation}', [CareGapController::class, 'showEvaluation']);
+            Route::post('/{bundle}/evaluate', [CareGapController::class, 'evaluate'])->middleware('permission:care-bundles.create');
+            Route::get('/{bundle}/evaluations', [CareGapController::class, 'evaluations'])->middleware('permission:care-bundles.view');
+            Route::get('/{bundle}/evaluations/{evaluation}', [CareGapController::class, 'showEvaluation'])->middleware('permission:care-bundles.view');
 
             // Workbench per-bundle endpoints (sub-paths won't collide with /{bundle})
             Route::get('/{bundle}/qualifications', [CareBundleController::class, 'qualifications'])
@@ -1139,31 +1160,31 @@ Route::prefix('v1')->group(function () {
         });
 
         // Population Characterization (Tier 3 — PC001–PC006)
-        Route::get('/population-insights/catalogue', [PopulationCharacterizationController::class, 'catalogue']);
+        Route::get('/population-insights/catalogue', [PopulationCharacterizationController::class, 'catalogue'])->middleware('permission:analyses.view');
         Route::prefix('sources/{source}/population-insights')->group(function () {
-            Route::get('/', [PopulationCharacterizationController::class, 'index']);
-            Route::post('/run', [PopulationCharacterizationController::class, 'run']);
-            Route::get('/{analysisId}', [PopulationCharacterizationController::class, 'show']);
+            Route::get('/', [PopulationCharacterizationController::class, 'index'])->middleware('permission:analyses.view');
+            Route::post('/run', [PopulationCharacterizationController::class, 'run'])->middleware('permission:analyses.run');
+            Route::get('/{analysisId}', [PopulationCharacterizationController::class, 'show'])->middleware('permission:analyses.view');
         });
 
         // Network Analytics (Tier 4)
         Route::prefix('network')->group(function () {
-            Route::get('/analyses', [NetworkAnalysisController::class, 'index']);
-            Route::get('/analyses/{analysisId}', [NetworkAnalysisController::class, 'show']);
-            Route::post('/run', [NetworkAnalysisController::class, 'run']);
-            Route::get('/summary', [NetworkAnalysisController::class, 'summary']);
+            Route::get('/analyses', [NetworkAnalysisController::class, 'index'])->middleware('permission:analyses.view');
+            Route::get('/analyses/{analysisId}', [NetworkAnalysisController::class, 'show'])->middleware('permission:analyses.view');
+            Route::post('/run', [NetworkAnalysisController::class, 'run'])->middleware('permission:analyses.run');
+            Route::get('/summary', [NetworkAnalysisController::class, 'summary'])->middleware('permission:analyses.view');
         });
 
         // Abby AI
         Route::prefix('abby')->group(function () {
-            Route::post('build-cohort', [AbbyAiController::class, 'buildCohort']);
-            Route::post('create-cohort', [AbbyAiController::class, 'createCohort']);
-            Route::post('chat', [AbbyAiController::class, 'chat']);
-            Route::post('chat/stream', [AbbyAiController::class, 'chatStream']);
-            Route::post('suggest-criteria', [AbbyAiController::class, 'suggestCriteria']);
-            Route::post('explain', [AbbyAiController::class, 'explain']);
-            Route::post('refine', [AbbyAiController::class, 'refine']);
-            Route::post('suggest-protocol', [AbbyAiController::class, 'suggestProtocol']);
+            Route::post('build-cohort', [AbbyAiController::class, 'buildCohort'])->middleware('permission:abby.use');
+            Route::post('create-cohort', [AbbyAiController::class, 'createCohort'])->middleware('permission:abby.use');
+            Route::post('chat', [AbbyAiController::class, 'chat'])->middleware('permission:abby.use');
+            Route::post('chat/stream', [AbbyAiController::class, 'chatStream'])->middleware('permission:abby.use');
+            Route::post('suggest-criteria', [AbbyAiController::class, 'suggestCriteria'])->middleware('permission:abby.use');
+            Route::post('explain', [AbbyAiController::class, 'explain'])->middleware('permission:abby.use');
+            Route::post('refine', [AbbyAiController::class, 'refine'])->middleware('permission:abby.use');
+            Route::post('suggest-protocol', [AbbyAiController::class, 'suggestProtocol'])->middleware('permission:abby.use');
         });
 
         // Data Interrogation (Abby Analytics)
@@ -1172,25 +1193,29 @@ Route::prefix('v1')->group(function () {
 
         // Abby Conversations (persistence)
         Route::apiResource('abby/conversations', AbbyConversationController::class)
-            ->only(['index', 'store', 'show', 'destroy']);
+            ->only(['index', 'show'])
+            ->middleware('permission:abby.view');
+        Route::apiResource('abby/conversations', AbbyConversationController::class)
+            ->only(['store', 'destroy'])
+            ->middleware('permission:abby.use');
 
         // Abby User Profile
         Route::prefix('abby/profile')->middleware(['auth:sanctum', 'source.resolve'])->group(function () {
-            Route::get('/', [AbbyProfileController::class, 'show']);
-            Route::put('/', [AbbyProfileController::class, 'update']);
-            Route::post('/reset', [AbbyProfileController::class, 'reset']);
+            Route::get('/', [AbbyProfileController::class, 'show'])->middleware('permission:abby.view');
+            Route::put('/', [AbbyProfileController::class, 'update'])->middleware('permission:abby.use');
+            Route::post('/reset', [AbbyProfileController::class, 'reset'])->middleware('permission:abby.use');
         });
 
         // Circe Cohort Compiler
         Route::prefix('circe')->group(function () {
-            Route::post('/compile', [CirceController::class, 'compile']);
-            Route::post('/validate', [CirceController::class, 'validate']);
-            Route::post('/render', [CirceController::class, 'render']);
+            Route::post('/compile', [CirceController::class, 'compile'])->middleware('permission:cohorts.view');
+            Route::post('/validate', [CirceController::class, 'validate'])->middleware('permission:cohorts.view');
+            Route::post('/render', [CirceController::class, 'render'])->middleware('permission:cohorts.view');
         });
 
         // Cohort Diagnostics (R Plumber proxy)
         Route::prefix('cohort-diagnostics')->group(function () {
-            Route::post('/run', [CohortDiagnosticsController::class, 'run']);
+            Route::post('/run', [CohortDiagnosticsController::class, 'run'])->middleware('permission:cohorts.generate');
         });
 
         // StudyAgent AI Assistant
@@ -1370,41 +1395,41 @@ Route::prefix('v1')->group(function () {
         });
 
         // Publication / Export
-        Route::get('publish/drafts', [PublicationController::class, 'listDrafts']);
-        Route::post('publish/drafts', [PublicationController::class, 'createDraft']);
-        Route::get('publish/drafts/{draft}', [PublicationController::class, 'showDraft']);
-        Route::patch('publish/drafts/{draft}', [PublicationController::class, 'updateDraft'])->middleware('abilities:publications.update');
-        Route::delete('publish/drafts/{draft}', [PublicationController::class, 'deleteDraft']);
-        Route::get('publish/drafts/{draft}/snapshots', [PublicationController::class, 'listSnapshots']);
-        Route::post('publish/drafts/{draft}/snapshots', [PublicationController::class, 'createSnapshot'])->middleware('abilities:publications.update');
-        Route::post('publish/drafts/{draft}/snapshots/{snapshot}/revert', [PublicationController::class, 'revertSnapshot']);
-        Route::post('publish/narrative', [PublicationController::class, 'narrative']);
-        Route::post('publish/export', [PublicationController::class, 'export']);
-        Route::post('publish/report-bundles/export', [PublicationController::class, 'exportReportBundle']);
-        Route::post('publish/report-bundles/import', [PublicationController::class, 'importReportBundle']);
+        Route::get('publish/drafts', [PublicationController::class, 'listDrafts'])->middleware('permission:publish.view');
+        Route::post('publish/drafts', [PublicationController::class, 'createDraft'])->middleware('permission:publish.create');
+        Route::get('publish/drafts/{draft}', [PublicationController::class, 'showDraft'])->middleware('permission:publish.view');
+        Route::patch('publish/drafts/{draft}', [PublicationController::class, 'updateDraft'])->middleware(['permission:publish.create', 'abilities:publications.update']);
+        Route::delete('publish/drafts/{draft}', [PublicationController::class, 'deleteDraft'])->middleware('permission:publish.create');
+        Route::get('publish/drafts/{draft}/snapshots', [PublicationController::class, 'listSnapshots'])->middleware('permission:publish.view');
+        Route::post('publish/drafts/{draft}/snapshots', [PublicationController::class, 'createSnapshot'])->middleware(['permission:publish.create', 'abilities:publications.update']);
+        Route::post('publish/drafts/{draft}/snapshots/{snapshot}/revert', [PublicationController::class, 'revertSnapshot'])->middleware('permission:publish.create');
+        Route::post('publish/narrative', [PublicationController::class, 'narrative'])->middleware('permission:publish.create');
+        Route::post('publish/export', [PublicationController::class, 'export'])->middleware('permission:publish.export');
+        Route::post('publish/report-bundles/export', [PublicationController::class, 'exportReportBundle'])->middleware('permission:publish.export');
+        Route::post('publish/report-bundles/import', [PublicationController::class, 'importReportBundle'])->middleware('permission:publish.create');
 
         // Publish Agent (C.1 — Phase 1: auth:sanctum only; no permission: middleware — see C3 Phase 2)
-        Route::post('publish/drafts/{draft}/agent/sessions', [PublishAgentController::class, 'start'])->middleware('throttle:20,1');
-        Route::post('publish/drafts/{draft}/agent/sessions/{agentSession}/messages', [PublishAgentController::class, 'message'])->middleware('throttle:30,1');
-        Route::get('publish/drafts/{draft}/agent/sessions/{agentSession}/snapshot', [PublishAgentController::class, 'snapshot']);
-        Route::post('publish/drafts/{draft}/agent/sessions/{agentSession}/ingest', [PublishAgentController::class, 'ingest'])->middleware('throttle:120,1');
-        Route::post('publish/drafts/{draft}/agent/sessions/{agentSession}/approve', [PublishAgentController::class, 'approve'])->middleware('throttle:60,1');
+        Route::post('publish/drafts/{draft}/agent/sessions', [PublishAgentController::class, 'start'])->middleware(['permission:publish.create', 'throttle:20,1']);
+        Route::post('publish/drafts/{draft}/agent/sessions/{agentSession}/messages', [PublishAgentController::class, 'message'])->middleware(['permission:publish.create', 'throttle:30,1']);
+        Route::get('publish/drafts/{draft}/agent/sessions/{agentSession}/snapshot', [PublishAgentController::class, 'snapshot'])->middleware('permission:publish.view');
+        Route::post('publish/drafts/{draft}/agent/sessions/{agentSession}/ingest', [PublishAgentController::class, 'ingest'])->middleware(['permission:publish.create', 'throttle:120,1']);
+        Route::post('publish/drafts/{draft}/agent/sessions/{agentSession}/approve', [PublishAgentController::class, 'approve'])->middleware(['permission:publish.create', 'throttle:60,1']);
 
         // ETL Tools
         Route::prefix('etl')->group(function () {
             // WhiteRabbit Database Profiler
             Route::post('/scan', [WhiteRabbitController::class, 'scan'])
                 ->middleware('permission:profiler.scan');
-            Route::get('/scan/health', [WhiteRabbitController::class, 'health']);
+            Route::get('/scan/health', [WhiteRabbitController::class, 'health'])->middleware('permission:etl.view');
 
             // Synthea Data Generation
-            Route::post('/synthea/generate', [SyntheaController::class, 'generate']);
-            Route::get('/synthea/status', [SyntheaController::class, 'status']);
+            Route::post('/synthea/generate', [SyntheaController::class, 'generate'])->middleware('permission:etl.create');
+            Route::get('/synthea/status', [SyntheaController::class, 'status'])->middleware('permission:etl.view');
 
             // FHIR → CDM Conversion
-            Route::post('/fhir/ingest', [FhirToCdmController::class, 'ingest']);
-            Route::post('/fhir/batch', [FhirToCdmController::class, 'batch']);
-            Route::get('/fhir/health', [FhirToCdmController::class, 'health']);
+            Route::post('/fhir/ingest', [FhirToCdmController::class, 'ingest'])->middleware('permission:etl.create');
+            Route::post('/fhir/batch', [FhirToCdmController::class, 'batch'])->middleware('permission:etl.create');
+            Route::get('/fhir/health', [FhirToCdmController::class, 'health'])->middleware('permission:etl.view');
 
         });
 
@@ -1486,14 +1511,14 @@ Route::prefix('v1')->group(function () {
 
         // Strategus Study Orchestration
         Route::prefix('strategus')->group(function () {
-            Route::post('/execute', [StrategusController::class, 'execute']);
-            Route::post('/validate', [StrategusController::class, 'validate']);
-            Route::get('/modules', [StrategusController::class, 'modules']);
+            Route::post('/execute', [StrategusController::class, 'execute'])->middleware('permission:analyses.run');
+            Route::post('/validate', [StrategusController::class, 'validate'])->middleware('permission:analyses.create');
+            Route::get('/modules', [StrategusController::class, 'modules'])->middleware('permission:analyses.view');
         });
 
         // HADES / OHDSI runtime capabilities
         Route::prefix('hades')->group(function () {
-            Route::get('/packages', [HadesCapabilityController::class, 'packages']);
+            Route::get('/packages', [HadesCapabilityController::class, 'packages'])->middleware('permission:analyses.view');
         });
 
         // Arachne Federated Execution
@@ -1506,11 +1531,11 @@ Route::prefix('v1')->group(function () {
 
         // Phenotype Library
         Route::prefix('phenotype-library')->group(function () {
-            Route::get('/', [PhenotypeLibraryController::class, 'index']);
-            Route::get('/stats', [PhenotypeLibraryController::class, 'stats']);
-            Route::get('/domains', [PhenotypeLibraryController::class, 'domains']);
-            Route::get('/{cohortId}', [PhenotypeLibraryController::class, 'show']);
-            Route::post('/{cohortId}/import', [PhenotypeLibraryController::class, 'import']);
+            Route::get('/', [PhenotypeLibraryController::class, 'index'])->middleware('permission:cohorts.view');
+            Route::get('/stats', [PhenotypeLibraryController::class, 'stats'])->middleware('permission:cohorts.view');
+            Route::get('/domains', [PhenotypeLibraryController::class, 'domains'])->middleware('permission:cohorts.view');
+            Route::get('/{cohortId}', [PhenotypeLibraryController::class, 'show'])->middleware('permission:cohorts.view');
+            Route::post('/{cohortId}/import', [PhenotypeLibraryController::class, 'import'])->middleware('permission:cohorts.create');
         });
 
         // ── Admin panel (requires admin or super-admin role) ───────────────
@@ -1800,26 +1825,26 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(funct
 // ── GIS Epidemiology ────────────────────────────────────────────────────────
 Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(function () {
     Route::prefix('gis')->group(function () {
-        Route::get('/boundaries', [GisController::class, 'boundaries']);
-        Route::get('/boundaries/{id}', [GisController::class, 'boundaryDetail']);
-        Route::get('/stats', [GisController::class, 'stats']);
-        Route::post('/choropleth', [GisController::class, 'choropleth']);
-        Route::get('/countries', [GisController::class, 'countries']);
-        Route::get('/datasets', [GisController::class, 'datasets']);
-        Route::get('/datasets/{id}', [GisController::class, 'datasetStatus']);
+        Route::get('/boundaries', [GisController::class, 'boundaries'])->middleware('permission:gis.view');
+        Route::get('/boundaries/{id}', [GisController::class, 'boundaryDetail'])->middleware('permission:gis.view');
+        Route::get('/stats', [GisController::class, 'stats'])->middleware('permission:gis.view');
+        Route::post('/choropleth', [GisController::class, 'choropleth'])->middleware('permission:gis.view');
+        Route::get('/countries', [GisController::class, 'countries'])->middleware('permission:gis.view');
+        Route::get('/datasets', [GisController::class, 'datasets'])->middleware('permission:gis.view');
+        Route::get('/datasets/{id}', [GisController::class, 'datasetStatus'])->middleware('permission:gis.view');
         Route::post('/load', [GisController::class, 'loadDataset'])->middleware('role:super-admin');
 
         // CDM Spatial (COVID explorer)
-        Route::post('/cdm/choropleth', [GisController::class, 'cdmChoropleth']);
-        Route::get('/cdm/time-periods', [GisController::class, 'cdmTimePeriods']);
-        Route::get('/cdm/covid-summary', [GisController::class, 'covidSummary']);
-        Route::get('/cdm/county/{gadmGid}', [GisController::class, 'countyDetail'])->where('gadmGid', '.*');
+        Route::post('/cdm/choropleth', [GisController::class, 'cdmChoropleth'])->middleware('permission:gis.view');
+        Route::get('/cdm/time-periods', [GisController::class, 'cdmTimePeriods'])->middleware('permission:gis.view');
+        Route::get('/cdm/covid-summary', [GisController::class, 'covidSummary'])->middleware('permission:gis.view');
+        Route::get('/cdm/county/{gadmGid}', [GisController::class, 'countyDetail'])->middleware('permission:gis.view')->where('gadmGid', '.*');
         Route::post('/cdm/refresh', [GisController::class, 'refreshCdmStats'])->middleware('role:super-admin');
 
         // CDM Spatial v2 (disease-agnostic)
-        Route::get('/cdm/conditions', [GisController::class, 'cdmConditions']);
-        Route::get('/cdm/conditions/categories', [GisController::class, 'cdmConditionCategories']);
-        Route::get('/cdm/summary', [GisController::class, 'cdmSummary']);
+        Route::get('/cdm/conditions', [GisController::class, 'cdmConditions'])->middleware('permission:gis.view');
+        Route::get('/cdm/conditions/categories', [GisController::class, 'cdmConditionCategories'])->middleware('permission:gis.view');
+        Route::get('/cdm/summary', [GisController::class, 'cdmSummary'])->middleware('permission:gis.view');
         Route::post('/cdm/reindex-all', [GisController::class, 'cdmReindexAll'])->middleware('role:super-admin');
     });
 });
@@ -1828,52 +1853,52 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(funct
 Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(function () {
     Route::prefix('gis')->group(function () {
         // Geography & layers
-        Route::get('/layers', [GisGeographyController::class, 'layers']);
-        Route::get('/geography/counties', [GisGeographyController::class, 'counties']);
-        Route::get('/geography/tracts', [GisGeographyController::class, 'tracts']);
+        Route::get('/layers', [GisGeographyController::class, 'layers'])->middleware('permission:gis.view');
+        Route::get('/geography/counties', [GisGeographyController::class, 'counties'])->middleware('permission:gis.view');
+        Route::get('/geography/tracts', [GisGeographyController::class, 'tracts'])->middleware('permission:gis.view');
 
         // Cohort geography (Acumenus PA demo)
         Route::prefix('cohort-geography')->group(function () {
-            Route::get('/cohorts', [GisCohortGeographyController::class, 'cohorts']);
-            Route::get('/conditions', [GisCohortGeographyController::class, 'conditions']);
-            Route::get('/coverage', [GisCohortGeographyController::class, 'coverage']);
-            Route::post('/aggregate', [GisCohortGeographyController::class, 'aggregate']);
+            Route::get('/cohorts', [GisCohortGeographyController::class, 'cohorts'])->middleware('permission:gis.view');
+            Route::get('/conditions', [GisCohortGeographyController::class, 'conditions'])->middleware('permission:gis.view');
+            Route::get('/coverage', [GisCohortGeographyController::class, 'coverage'])->middleware('permission:gis.view');
+            Route::post('/aggregate', [GisCohortGeographyController::class, 'aggregate'])->middleware('permission:gis.view');
         });
 
         // SVI (Use Case 1)
         Route::prefix('svi')->group(function () {
-            Route::get('/choropleth', [GisSviController::class, 'choropleth']);
-            Route::get('/quartile-analysis', [GisSviController::class, 'quartileAnalysis']);
-            Route::get('/theme-correlations', [GisSviController::class, 'themeCorrelations']);
-            Route::get('/tract-detail/{fips}', [GisSviController::class, 'tractDetail']);
+            Route::get('/choropleth', [GisSviController::class, 'choropleth'])->middleware('permission:gis.view');
+            Route::get('/quartile-analysis', [GisSviController::class, 'quartileAnalysis'])->middleware('permission:gis.view');
+            Route::get('/theme-correlations', [GisSviController::class, 'themeCorrelations'])->middleware('permission:gis.view');
+            Route::get('/tract-detail/{fips}', [GisSviController::class, 'tractDetail'])->middleware('permission:gis.view');
         });
 
         // RUCC (Use Case 2)
         Route::prefix('rucc')->group(function () {
-            Route::get('/choropleth', [GisRuccController::class, 'choropleth']);
-            Route::get('/outcome-comparison', [GisRuccController::class, 'outcomeComparison']);
-            Route::get('/county-detail/{fips}', [GisRuccController::class, 'countyDetail']);
+            Route::get('/choropleth', [GisRuccController::class, 'choropleth'])->middleware('permission:gis.view');
+            Route::get('/outcome-comparison', [GisRuccController::class, 'outcomeComparison'])->middleware('permission:gis.view');
+            Route::get('/county-detail/{fips}', [GisRuccController::class, 'countyDetail'])->middleware('permission:gis.view');
         });
 
         // Comorbidity (Use Case 3)
         Route::prefix('comorbidity')->group(function () {
-            Route::get('/choropleth', [GisComorbidityController::class, 'choropleth']);
-            Route::get('/hotspots', [GisComorbidityController::class, 'hotspots']);
-            Route::get('/burden-score', [GisComorbidityController::class, 'burdenScore']);
+            Route::get('/choropleth', [GisComorbidityController::class, 'choropleth'])->middleware('permission:gis.view');
+            Route::get('/hotspots', [GisComorbidityController::class, 'hotspots'])->middleware('permission:gis.view');
+            Route::get('/burden-score', [GisComorbidityController::class, 'burdenScore'])->middleware('permission:gis.view');
         });
 
         // Air Quality (Use Case 4)
         Route::prefix('air-quality')->group(function () {
-            Route::get('/choropleth', [GisAirQualityController::class, 'choropleth']);
-            Route::get('/respiratory-outcomes', [GisAirQualityController::class, 'respiratoryOutcomes']);
-            Route::get('/county-detail/{fips}', [GisAirQualityController::class, 'countyDetail']);
+            Route::get('/choropleth', [GisAirQualityController::class, 'choropleth'])->middleware('permission:gis.view');
+            Route::get('/respiratory-outcomes', [GisAirQualityController::class, 'respiratoryOutcomes'])->middleware('permission:gis.view');
+            Route::get('/county-detail/{fips}', [GisAirQualityController::class, 'countyDetail'])->middleware('permission:gis.view');
         });
 
         // Hospital Access (Use Case 5)
         Route::prefix('hospitals')->group(function () {
-            Route::get('/map-data', [GisHospitalController::class, 'mapData']);
-            Route::get('/access-analysis', [GisHospitalController::class, 'accessAnalysis']);
-            Route::get('/deserts', [GisHospitalController::class, 'deserts']);
+            Route::get('/map-data', [GisHospitalController::class, 'mapData'])->middleware('permission:gis.view');
+            Route::get('/access-analysis', [GisHospitalController::class, 'accessAnalysis'])->middleware('permission:gis.view');
+            Route::get('/deserts', [GisHospitalController::class, 'deserts'])->middleware('permission:gis.view');
         });
 
         // Spatial statistics (proxy to Python)
@@ -1886,7 +1911,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(funct
             $proxy = app(SpatialStatsProxy::class);
 
             return response()->json(['data' => $proxy->compute($request->all())]);
-        });
+        })->middleware('permission:gis.view');
 
         // ETL Admin (super-admin only)
         Route::prefix('etl')->middleware('role:super-admin')->group(function () {
@@ -1918,60 +1943,60 @@ Route::prefix('v1/gis/import')->middleware(['auth:sanctum', 'source.resolve', 'p
 // ── Phase 17: HEOR ───────────────────────────────────────────────────────────
 Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(function () {
     Route::prefix('heor')->group(function () {
-        Route::get('/stats', [HeorController::class, 'stats']);
+        Route::get('/stats', [HeorController::class, 'stats'])->middleware('permission:heor.view');
 
         // Analyses CRUD
-        Route::get('/analyses', [HeorController::class, 'index']);
-        Route::post('/analyses', [HeorController::class, 'store']);
-        Route::get('/analyses/{analysis}', [HeorController::class, 'show']);
-        Route::put('/analyses/{analysis}', [HeorController::class, 'update']);
-        Route::delete('/analyses/{analysis}', [HeorController::class, 'destroy']);
+        Route::get('/analyses', [HeorController::class, 'index'])->middleware('permission:heor.view');
+        Route::post('/analyses', [HeorController::class, 'store'])->middleware('permission:heor.create');
+        Route::get('/analyses/{analysis}', [HeorController::class, 'show'])->middleware('permission:heor.view');
+        Route::put('/analyses/{analysis}', [HeorController::class, 'update'])->middleware('permission:heor.create');
+        Route::delete('/analyses/{analysis}', [HeorController::class, 'destroy'])->middleware('permission:heor.create');
 
         // Scenarios
-        Route::get('/analyses/{analysis}/scenarios', [HeorController::class, 'indexScenarios']);
-        Route::post('/analyses/{analysis}/scenarios', [HeorController::class, 'storeScenario']);
-        Route::put('/analyses/{analysis}/scenarios/{scenario}', [HeorController::class, 'updateScenario']);
-        Route::delete('/analyses/{analysis}/scenarios/{scenario}', [HeorController::class, 'destroyScenario']);
+        Route::get('/analyses/{analysis}/scenarios', [HeorController::class, 'indexScenarios'])->middleware('permission:heor.view');
+        Route::post('/analyses/{analysis}/scenarios', [HeorController::class, 'storeScenario'])->middleware('permission:heor.create');
+        Route::put('/analyses/{analysis}/scenarios/{scenario}', [HeorController::class, 'updateScenario'])->middleware('permission:heor.create');
+        Route::delete('/analyses/{analysis}/scenarios/{scenario}', [HeorController::class, 'destroyScenario'])->middleware('permission:heor.create');
 
         // Parameters
-        Route::get('/analyses/{analysis}/parameters', [HeorController::class, 'indexParameters']);
-        Route::post('/analyses/{analysis}/parameters', [HeorController::class, 'storeParameter']);
-        Route::put('/analyses/{analysis}/parameters/{parameter}', [HeorController::class, 'updateParameter']);
-        Route::delete('/analyses/{analysis}/parameters/{parameter}', [HeorController::class, 'destroyParameter']);
+        Route::get('/analyses/{analysis}/parameters', [HeorController::class, 'indexParameters'])->middleware('permission:heor.view');
+        Route::post('/analyses/{analysis}/parameters', [HeorController::class, 'storeParameter'])->middleware('permission:heor.create');
+        Route::put('/analyses/{analysis}/parameters/{parameter}', [HeorController::class, 'updateParameter'])->middleware('permission:heor.create');
+        Route::delete('/analyses/{analysis}/parameters/{parameter}', [HeorController::class, 'destroyParameter'])->middleware('permission:heor.create');
 
         // Run + results
-        Route::post('/analyses/{analysis}/run', [HeorController::class, 'run']);
-        Route::get('/analyses/{analysis}/results', [HeorController::class, 'results']);
+        Route::post('/analyses/{analysis}/run', [HeorController::class, 'run'])->middleware('permission:heor.run');
+        Route::get('/analyses/{analysis}/results', [HeorController::class, 'results'])->middleware('permission:heor.view');
 
         // Value-based contracts
-        Route::get('/contracts', [HeorController::class, 'indexContracts']);
-        Route::post('/contracts', [HeorController::class, 'storeContract']);
-        Route::get('/contracts/{contract}', [HeorController::class, 'showContract']);
-        Route::put('/contracts/{contract}', [HeorController::class, 'updateContract']);
-        Route::delete('/contracts/{contract}', [HeorController::class, 'destroyContract']);
-        Route::post('/contracts/{contract}/simulate-rebate', [HeorController::class, 'simulateRebate']);
+        Route::get('/contracts', [HeorController::class, 'indexContracts'])->middleware('permission:heor.view');
+        Route::post('/contracts', [HeorController::class, 'storeContract'])->middleware('permission:heor.create');
+        Route::get('/contracts/{contract}', [HeorController::class, 'showContract'])->middleware('permission:heor.view');
+        Route::put('/contracts/{contract}', [HeorController::class, 'updateContract'])->middleware('permission:heor.create');
+        Route::delete('/contracts/{contract}', [HeorController::class, 'destroyContract'])->middleware('permission:heor.create');
+        Route::post('/contracts/{contract}/simulate-rebate', [HeorController::class, 'simulateRebate'])->middleware('permission:heor.run');
     });
 });
 
 // ── Hecate Semantic Vocabulary Search ────────────────────────────────────────
 Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(function () {
     Route::prefix('vocabulary/semantic')->group(function () {
-        Route::get('/search', [HecateController::class, 'search']);
-        Route::get('/search/standard', [HecateController::class, 'searchStandard']);
-        Route::get('/concepts/{id}/relationships', [HecateController::class, 'conceptRelationships'])->whereNumber('id');
-        Route::get('/concepts/{id}/phoebe', [HecateController::class, 'conceptPhoebe'])->whereNumber('id');
-        Route::get('/concepts/{id}/definition', [HecateController::class, 'conceptDefinition'])->whereNumber('id');
-        Route::get('/concepts/{id}/expand', [HecateController::class, 'conceptExpand'])->whereNumber('id');
-        Route::get('/autocomplete', [HecateController::class, 'autocomplete']);
+        Route::get('/search', [HecateController::class, 'search'])->middleware('permission:vocabulary.view');
+        Route::get('/search/standard', [HecateController::class, 'searchStandard'])->middleware('permission:vocabulary.view');
+        Route::get('/concepts/{id}/relationships', [HecateController::class, 'conceptRelationships'])->middleware('permission:vocabulary.view')->whereNumber('id');
+        Route::get('/concepts/{id}/phoebe', [HecateController::class, 'conceptPhoebe'])->middleware('permission:vocabulary.view')->whereNumber('id');
+        Route::get('/concepts/{id}/definition', [HecateController::class, 'conceptDefinition'])->middleware('permission:vocabulary.view')->whereNumber('id');
+        Route::get('/concepts/{id}/expand', [HecateController::class, 'conceptExpand'])->middleware('permission:vocabulary.view')->whereNumber('id');
+        Route::get('/autocomplete', [HecateController::class, 'autocomplete'])->middleware('permission:vocabulary.view');
     });
 });
 
 // ── Ariadne Concept Mapping ───────────────────────────────────────────────────
 Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(function () {
     Route::prefix('ariadne')->group(function () {
-        Route::post('/map', [AriadneController::class, 'map']);
-        Route::post('/clean-terms', [AriadneController::class, 'cleanTerms']);
-        Route::post('/vector-search', [AriadneController::class, 'vectorSearch']);
+        Route::post('/map', [AriadneController::class, 'map'])->middleware('permission:vocabulary.view');
+        Route::post('/clean-terms', [AriadneController::class, 'cleanTerms'])->middleware('permission:vocabulary.view');
+        Route::post('/vector-search', [AriadneController::class, 'vectorSearch'])->middleware('permission:vocabulary.view');
         Route::post('/save-mappings', [AriadneController::class, 'saveMappings'])->middleware('permission:mapping.review');
         Route::post('/projects', [AriadneController::class, 'saveProject'])->middleware('permission:mapping.view');
         Route::get('/projects', [AriadneController::class, 'listProjects'])->middleware('permission:mapping.view');
@@ -1988,76 +2013,76 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(funct
 // ── Text-to-SQL ───────────────────────────────────────────────────────────────
 Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(function () {
     Route::prefix('text-to-sql')->group(function () {
-        Route::post('/generate', [TextToSqlController::class, 'generate']);
-        Route::post('/validate', [TextToSqlController::class, 'validate']);
-        Route::get('/schema', [TextToSqlController::class, 'schema']);
-        Route::post('/execute', [TextToSqlController::class, 'execute']);
-        Route::get('/execute/{executionId}/status', [TextToSqlController::class, 'executionStatus']);
-        Route::get('/execute/{executionId}/download', [TextToSqlController::class, 'executionDownload']);
+        Route::post('/generate', [TextToSqlController::class, 'generate'])->middleware('permission:text-to-sql.generate');
+        Route::post('/validate', [TextToSqlController::class, 'validate'])->middleware('permission:text-to-sql.generate');
+        Route::get('/schema', [TextToSqlController::class, 'schema'])->middleware('permission:text-to-sql.generate');
+        Route::post('/execute', [TextToSqlController::class, 'execute'])->middleware('permission:text-to-sql.execute');
+        Route::get('/execute/{executionId}/status', [TextToSqlController::class, 'executionStatus'])->middleware('permission:text-to-sql.execute');
+        Route::get('/execute/{executionId}/download', [TextToSqlController::class, 'executionDownload'])->middleware('permission:text-to-sql.execute');
     });
 
     Route::prefix('query-library')->group(function () {
-        Route::get('/', [QueryLibraryController::class, 'index']);
-        Route::get('/{queryLibrary}', [QueryLibraryController::class, 'show']);
-        Route::post('/{queryLibrary}/render', [QueryLibraryController::class, 'render']);
+        Route::get('/', [QueryLibraryController::class, 'index'])->middleware('permission:text-to-sql.generate');
+        Route::get('/{queryLibrary}', [QueryLibraryController::class, 'show'])->middleware('permission:text-to-sql.generate');
+        Route::post('/{queryLibrary}/render', [QueryLibraryController::class, 'render'])->middleware('permission:text-to-sql.generate');
     });
 });
 
 // ── Commons Workspace ──────────────────────────────────────────────────────────
 Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(function () {
     Route::prefix('commons')->group(function () {
-        Route::get('users/search', [DirectMessageController::class, 'searchUsers']);
-        Route::get('channels', [ChannelController::class, 'index']);
-        Route::post('channels', [ChannelController::class, 'store']);
-        Route::get('channels/unread', [MemberController::class, 'unreadCounts']);
-        Route::get('channels/{slug}', [ChannelController::class, 'show']);
-        Route::patch('channels/{slug}', [ChannelController::class, 'update']);
-        Route::post('channels/{slug}/archive', [ChannelController::class, 'archive']);
-        Route::get('channels/{slug}/call', [CallController::class, 'show']);
-        Route::post('channels/{slug}/call/start', [CallController::class, 'start']);
-        Route::post('channels/{slug}/call/token', [CallController::class, 'token']);
-        Route::post('channels/{slug}/call/end', [CallController::class, 'end']);
+        Route::get('users/search', [DirectMessageController::class, 'searchUsers'])->middleware('permission:commons.view');
+        Route::get('channels', [ChannelController::class, 'index'])->middleware('permission:commons.view');
+        Route::post('channels', [ChannelController::class, 'store'])->middleware('permission:commons.post');
+        Route::get('channels/unread', [MemberController::class, 'unreadCounts'])->middleware('permission:commons.view');
+        Route::get('channels/{slug}', [ChannelController::class, 'show'])->middleware('permission:commons.view');
+        Route::patch('channels/{slug}', [ChannelController::class, 'update'])->middleware('permission:commons.post');
+        Route::post('channels/{slug}/archive', [ChannelController::class, 'archive'])->middleware('permission:commons.post');
+        Route::get('channels/{slug}/call', [CallController::class, 'show'])->middleware('permission:commons.view');
+        Route::post('channels/{slug}/call/start', [CallController::class, 'start'])->middleware('permission:commons.post');
+        Route::post('channels/{slug}/call/token', [CallController::class, 'token'])->middleware('permission:commons.post');
+        Route::post('channels/{slug}/call/end', [CallController::class, 'end'])->middleware('permission:commons.post');
 
-        Route::get('channels/{slug}/messages', [MessageController::class, 'index']);
+        Route::get('channels/{slug}/messages', [MessageController::class, 'index'])->middleware('permission:commons.view');
         Route::post('channels/{slug}/messages', [MessageController::class, 'store'])
-            ->middleware('throttle:60,1');
+            ->middleware(['permission:commons.post', 'throttle:60,1']);
         // Message search (must be before messages/{id} to avoid route conflict)
-        Route::get('messages/search', [MessageController::class, 'search']);
+        Route::get('messages/search', [MessageController::class, 'search'])->middleware('permission:commons.view');
 
-        Route::patch('messages/{id}', [MessageController::class, 'update']);
-        Route::delete('messages/{id}', [MessageController::class, 'destroy']);
-        Route::get('channels/{slug}/messages/{messageId}/replies', [MessageController::class, 'replies']);
+        Route::patch('messages/{id}', [MessageController::class, 'update'])->middleware('permission:commons.post');
+        Route::delete('messages/{id}', [MessageController::class, 'destroy'])->middleware('permission:commons.post');
+        Route::get('channels/{slug}/messages/{messageId}/replies', [MessageController::class, 'replies'])->middleware('permission:commons.view');
 
-        Route::get('channels/{slug}/members', [MemberController::class, 'index']);
-        Route::post('channels/{slug}/members', [MemberController::class, 'store']);
-        Route::delete('channels/{slug}/members/{memberId}', [MemberController::class, 'destroy']);
-        Route::patch('channels/{slug}/members/{memberId}', [MemberController::class, 'updatePreference']);
-        Route::post('channels/{slug}/read', [MemberController::class, 'markRead']);
+        Route::get('channels/{slug}/members', [MemberController::class, 'index'])->middleware('permission:commons.view');
+        Route::post('channels/{slug}/members', [MemberController::class, 'store'])->middleware('permission:commons.post');
+        Route::delete('channels/{slug}/members/{memberId}', [MemberController::class, 'destroy'])->middleware('permission:commons.post');
+        Route::patch('channels/{slug}/members/{memberId}', [MemberController::class, 'updatePreference'])->middleware('permission:commons.post');
+        Route::post('channels/{slug}/read', [MemberController::class, 'markRead'])->middleware('permission:commons.post');
         Route::post('messages/{id}/reactions', [ReactionController::class, 'toggle'])
-            ->middleware('throttle:30,1');
+            ->middleware(['permission:commons.post', 'throttle:30,1']);
 
         // Pinned messages
-        Route::get('channels/{slug}/pins', [PinController::class, 'index']);
-        Route::post('channels/{slug}/pins', [PinController::class, 'store']);
-        Route::delete('channels/{slug}/pins/{pinId}', [PinController::class, 'destroy']);
+        Route::get('channels/{slug}/pins', [PinController::class, 'index'])->middleware('permission:commons.view');
+        Route::post('channels/{slug}/pins', [PinController::class, 'store'])->middleware('permission:commons.post');
+        Route::delete('channels/{slug}/pins/{pinId}', [PinController::class, 'destroy'])->middleware('permission:commons.post');
 
         // Direct messages
-        Route::get('dm', [DirectMessageController::class, 'index']);
-        Route::post('dm', [DirectMessageController::class, 'store']);
+        Route::get('dm', [DirectMessageController::class, 'index'])->middleware('permission:commons.view');
+        Route::post('dm', [DirectMessageController::class, 'store'])->middleware('permission:commons.post');
 
         // Object references
-        Route::get('objects/search', [ObjectReferenceController::class, 'search']);
-        Route::get('objects/{type}/{id}/discussions', [ObjectReferenceController::class, 'discussions']);
+        Route::get('objects/search', [ObjectReferenceController::class, 'search'])->middleware('permission:commons.view');
+        Route::get('objects/{type}/{id}/discussions', [ObjectReferenceController::class, 'discussions'])->middleware('permission:commons.view');
 
         // File attachments
-        Route::post('channels/{slug}/attachments', [AttachmentController::class, 'store']);
-        Route::get('attachments/{id}/download', [AttachmentController::class, 'download']);
-        Route::delete('attachments/{id}', [AttachmentController::class, 'destroy']);
+        Route::post('channels/{slug}/attachments', [AttachmentController::class, 'store'])->middleware('permission:commons.post');
+        Route::get('attachments/{id}/download', [AttachmentController::class, 'download'])->middleware('permission:commons.view');
+        Route::delete('attachments/{id}', [AttachmentController::class, 'destroy'])->middleware('permission:commons.post');
 
         // Review requests
-        Route::get('channels/{slug}/reviews', [ReviewRequestController::class, 'index']);
-        Route::post('channels/{slug}/reviews', [ReviewRequestController::class, 'store']);
-        Route::patch('reviews/{id}/resolve', [ReviewRequestController::class, 'resolve']);
+        Route::get('channels/{slug}/reviews', [ReviewRequestController::class, 'index'])->middleware('permission:commons.view');
+        Route::post('channels/{slug}/reviews', [ReviewRequestController::class, 'store'])->middleware('permission:commons.post');
+        Route::patch('reviews/{id}/resolve', [ReviewRequestController::class, 'resolve'])->middleware('permission:commons.post');
 
         // Notifications
         Route::get('notifications', [NotificationController::class, 'index']);
@@ -2065,26 +2090,26 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(funct
         Route::post('notifications/mark-read', [NotificationController::class, 'markRead']);
 
         // Activity feed
-        Route::get('activities', [ActivityController::class, 'global']);
-        Route::get('channels/{slug}/activities', [ActivityController::class, 'index']);
+        Route::get('activities', [ActivityController::class, 'global'])->middleware('permission:commons.view');
+        Route::get('channels/{slug}/activities', [ActivityController::class, 'index'])->middleware('permission:commons.view');
 
         // Announcements
-        Route::get('announcements', [AnnouncementController::class, 'index']);
-        Route::post('announcements', [AnnouncementController::class, 'store']);
-        Route::patch('announcements/{id}', [AnnouncementController::class, 'update']);
-        Route::delete('announcements/{id}', [AnnouncementController::class, 'destroy']);
-        Route::post('announcements/{id}/bookmark', [AnnouncementController::class, 'bookmark']);
+        Route::get('announcements', [AnnouncementController::class, 'index'])->middleware('permission:commons.view');
+        Route::post('announcements', [AnnouncementController::class, 'store'])->middleware('permission:commons.post');
+        Route::patch('announcements/{id}', [AnnouncementController::class, 'update'])->middleware('permission:commons.post');
+        Route::delete('announcements/{id}', [AnnouncementController::class, 'destroy'])->middleware('permission:commons.post');
+        Route::post('announcements/{id}/bookmark', [AnnouncementController::class, 'bookmark'])->middleware('permission:commons.post');
 
         // Wiki / Knowledge Base
-        Route::get('wiki', [WikiController::class, 'index']);
-        Route::post('wiki', [WikiController::class, 'store']);
-        Route::get('wiki/{slug}', [WikiController::class, 'show']);
-        Route::patch('wiki/{slug}', [WikiController::class, 'update']);
-        Route::delete('wiki/{slug}', [WikiController::class, 'destroy']);
-        Route::get('wiki/{slug}/revisions', [WikiController::class, 'revisions']);
+        Route::get('wiki', [WikiController::class, 'index'])->middleware('permission:commons.view');
+        Route::post('wiki', [WikiController::class, 'store'])->middleware('permission:commons.post');
+        Route::get('wiki/{slug}', [WikiController::class, 'show'])->middleware('permission:commons.view');
+        Route::patch('wiki/{slug}', [WikiController::class, 'update'])->middleware('permission:commons.post');
+        Route::delete('wiki/{slug}', [WikiController::class, 'destroy'])->middleware('permission:commons.post');
+        Route::get('wiki/{slug}/revisions', [WikiController::class, 'revisions'])->middleware('permission:commons.view');
 
         // Abby feedback (thumbs up/down on responses)
-        Route::post('abby/feedback', [AbbyAiController::class, 'feedback']);
+        Route::post('abby/feedback', [AbbyAiController::class, 'feedback'])->middleware('permission:abby.use');
     });
 
     Route::prefix('wiki')->group(function () {
@@ -2115,36 +2140,36 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(funct
 Route::prefix('v1')->middleware(['auth:sanctum', 'source.resolve'])->group(function () {
     // ── Concept Explorer ─────────────────────────────────────────────────
     Route::prefix('concept-explorer')->group(function () {
-        Route::get('/search', [ConceptExplorerController::class, 'search']);
-        Route::get('/{conceptId}/hierarchy', [ConceptExplorerController::class, 'hierarchy']);
-        Route::get('/{conceptId}/count', [ConceptExplorerController::class, 'patientCount']);
+        Route::get('/search', [ConceptExplorerController::class, 'search'])->middleware('permission:vocabulary.view');
+        Route::get('/{conceptId}/hierarchy', [ConceptExplorerController::class, 'hierarchy'])->middleware('permission:vocabulary.view');
+        Route::get('/{conceptId}/count', [ConceptExplorerController::class, 'patientCount'])->middleware('permission:vocabulary.view');
     });
     Route::prefix('investigations')->group(function () {
-        Route::get('/', [InvestigationController::class, 'index']);
-        Route::post('/', [InvestigationController::class, 'store']);
-        Route::get('/{investigation}', [InvestigationController::class, 'show']);
-        Route::patch('/{investigation}', [InvestigationController::class, 'update']);
-        Route::delete('/{investigation}', [InvestigationController::class, 'destroy']);
-        Route::patch('/{investigation}/state/{domain}', [InvestigationController::class, 'saveDomainState']);
+        Route::get('/', [InvestigationController::class, 'index'])->middleware('permission:investigations.view');
+        Route::post('/', [InvestigationController::class, 'store'])->middleware('permission:investigations.create');
+        Route::get('/{investigation}', [InvestigationController::class, 'show'])->middleware('permission:investigations.view');
+        Route::patch('/{investigation}', [InvestigationController::class, 'update'])->middleware('permission:investigations.create');
+        Route::delete('/{investigation}', [InvestigationController::class, 'destroy'])->middleware('permission:investigations.create');
+        Route::patch('/{investigation}/state/{domain}', [InvestigationController::class, 'saveDomainState'])->middleware('permission:investigations.create');
 
         // Evidence Pins
-        Route::get('/{investigation}/pins', [EvidencePinController::class, 'index']);
-        Route::post('/{investigation}/pins', [EvidencePinController::class, 'store']);
-        Route::patch('/{investigation}/pins/{pin}', [EvidencePinController::class, 'update']);
-        Route::delete('/{investigation}/pins/{pin}', [EvidencePinController::class, 'destroy']);
+        Route::get('/{investigation}/pins', [EvidencePinController::class, 'index'])->middleware('permission:investigations.view');
+        Route::post('/{investigation}/pins', [EvidencePinController::class, 'store'])->middleware('permission:investigations.create');
+        Route::patch('/{investigation}/pins/{pin}', [EvidencePinController::class, 'update'])->middleware('permission:investigations.create');
+        Route::delete('/{investigation}/pins/{pin}', [EvidencePinController::class, 'destroy'])->middleware('permission:investigations.create');
 
         // Genomic Evidence Proxy + Cross-links
-        Route::post('/{investigation}/genomic/query-opentargets', [GenomicEvidenceController::class, 'queryOpenTargets']);
-        Route::post('/{investigation}/genomic/query-gwas-catalog', [GenomicEvidenceController::class, 'queryGwasCatalog']);
-        Route::post('/{investigation}/genomic/upload-gwas', [GenomicEvidenceController::class, 'uploadGwas']);
-        Route::get('/{investigation}/cross-links', [GenomicEvidenceController::class, 'crossLinks']);
+        Route::post('/{investigation}/genomic/query-opentargets', [GenomicEvidenceController::class, 'queryOpenTargets'])->middleware('permission:investigations.create');
+        Route::post('/{investigation}/genomic/query-gwas-catalog', [GenomicEvidenceController::class, 'queryGwasCatalog'])->middleware('permission:investigations.create');
+        Route::post('/{investigation}/genomic/upload-gwas', [GenomicEvidenceController::class, 'uploadGwas'])->middleware('permission:investigations.create');
+        Route::get('/{investigation}/cross-links', [GenomicEvidenceController::class, 'crossLinks'])->middleware('permission:investigations.view');
 
         // Export + Versions
-        Route::get('/{investigation}/export/json', [InvestigationExportController::class, 'exportJson']);
-        Route::get('/{investigation}/export/pdf', [InvestigationExportController::class, 'exportPdf']);
-        Route::get('/{investigation}/versions', [InvestigationExportController::class, 'listVersions']);
-        Route::get('/{investigation}/versions/{versionNumber}', [InvestigationExportController::class, 'getVersion']);
-        Route::post('/{investigation}/versions', [InvestigationExportController::class, 'createVersion']);
+        Route::get('/{investigation}/export/json', [InvestigationExportController::class, 'exportJson'])->middleware('permission:investigations.view');
+        Route::get('/{investigation}/export/pdf', [InvestigationExportController::class, 'exportPdf'])->middleware('permission:investigations.view');
+        Route::get('/{investigation}/versions', [InvestigationExportController::class, 'listVersions'])->middleware('permission:investigations.view');
+        Route::get('/{investigation}/versions/{versionNumber}', [InvestigationExportController::class, 'getVersion'])->middleware('permission:investigations.view');
+        Route::post('/{investigation}/versions', [InvestigationExportController::class, 'createVersion'])->middleware('permission:investigations.create');
     });
 });
 
@@ -2306,7 +2331,7 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::get(
         '/library/cleanup',
         [CleanupSuggestionsController::class, 'index'],
-    );
+    )->middleware('permission:cohorts.view');
 });
 
 // Catch-all for unknown API routes

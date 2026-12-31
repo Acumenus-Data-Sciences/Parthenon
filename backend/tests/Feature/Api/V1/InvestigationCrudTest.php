@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 it('creates an investigation', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
 
     $response = $this->actingAs($user)->postJson('/api/v1/investigations', [
         'title' => 'SGLT2i and CKD Progression',
@@ -21,8 +21,8 @@ it('creates an investigation', function () {
 });
 
 it('lists investigations for the authenticated user', function () {
-    $user = User::factory()->create();
-    $other = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
+    $other = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
 
     Investigation::create(['title' => 'Mine', 'owner_id' => $user->id, 'status' => 'draft']);
     Investigation::create(['title' => 'Theirs', 'owner_id' => $other->id, 'status' => 'draft']);
@@ -35,7 +35,7 @@ it('lists investigations for the authenticated user', function () {
 });
 
 it('shows a single investigation with pins', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'draft']);
 
     $response = $this->actingAs($user)->getJson("/api/v1/investigations/{$inv->id}");
@@ -46,7 +46,7 @@ it('shows a single investigation with pins', function () {
 });
 
 it('updates investigation title and status', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Old', 'owner_id' => $user->id, 'status' => 'draft']);
 
     $response = $this->actingAs($user)->patchJson("/api/v1/investigations/{$inv->id}", [
@@ -60,7 +60,7 @@ it('updates investigation title and status', function () {
 });
 
 it('archives an investigation on delete', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'To Archive', 'owner_id' => $user->id, 'status' => 'active']);
 
     $response = $this->actingAs($user)->deleteJson("/api/v1/investigations/{$inv->id}");
@@ -70,7 +70,7 @@ it('archives an investigation on delete', function () {
 });
 
 it('saves domain state and transitions draft to active', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'draft']);
 
     $state = ['concept_sets' => [['id' => 'cs1', 'name' => 'T2DM', 'concepts' => []]]];
@@ -89,7 +89,7 @@ it('saves domain state and transitions draft to active', function () {
 });
 
 it('rejects invalid domain name', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Test', 'owner_id' => $user->id, 'status' => 'draft']);
 
     $response = $this->actingAs($user)->patchJson(
@@ -106,8 +106,8 @@ it('requires authentication', function () {
 });
 
 it('rejects access to another user investigation', function () {
-    $owner = User::factory()->create();
-    $other = User::factory()->create();
+    $owner = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
+    $other = User::factory()->create()->givePermissionTo(['investigations.view', 'investigations.create']);
     $inv = Investigation::create(['title' => 'Private', 'owner_id' => $owner->id, 'status' => 'draft']);
 
     $this->actingAs($other)->getJson("/api/v1/investigations/{$inv->id}")
