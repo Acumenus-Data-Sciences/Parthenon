@@ -1,11 +1,13 @@
 import { useState, useCallback, useRef } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchProfileHistory,
   fetchProfile,
   runPersistedScan,
   deleteProfile,
   fetchComparison,
+  fetchComparisonProjects,
+  fetchCrossComparison,
   startAsyncScan,
   subscribeScanProgress,
   completeScan,
@@ -63,6 +65,44 @@ export function useComparison(sourceId: number, currentId: number, baselineId: n
     queryKey: ["profiler", "compare", sourceId, currentId, baselineId],
     queryFn: () => fetchComparison(sourceId, currentId, baselineId),
     enabled: sourceId > 0 && currentId > 0 && baselineId > 0,
+  });
+}
+
+export function useComparisonProjects() {
+  return useInfiniteQuery({
+    queryKey: ["profiler", "comparison-projects"],
+    queryFn: ({ pageParam }) => fetchComparisonProjects(pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (page) => page.nextPage,
+    retry: false,
+  });
+}
+
+export type ScanEntity = { kind: "source" | "project"; id: number };
+
+export function useComparisonHistory(entity: ScanEntity | null) {
+  return useInfiniteQuery({
+    queryKey: ["profiler", "comparison-history", entity],
+    enabled: entity !== null,
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      if (!entity) throw new Error("Missing scan entity");
+      return entity.kind === "source"
+        ? fetchProfileHistory(entity.id, pageParam)
+        : fetchProjectProfileHistory(entity.id, pageParam);
+    },
+    getNextPageParam: (page) =>
+      page.current_page < page.last_page ? page.current_page + 1 : undefined,
+    retry: false,
+  });
+}
+
+export function useCrossComparison(currentId: number | null, baselineId: number | null) {
+  return useQuery({
+    queryKey: ["profiler", "cross-comparison", currentId, baselineId],
+    queryFn: () => fetchCrossComparison(currentId!, baselineId!),
+    enabled: currentId !== null && baselineId !== null && currentId !== baselineId,
+    retry: false,
   });
 }
 

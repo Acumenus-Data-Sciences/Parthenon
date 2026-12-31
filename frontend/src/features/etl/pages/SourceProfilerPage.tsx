@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
+  GitCompareArrows,
   ScanSearch,
   Loader2,
   ChevronDown,
@@ -18,6 +19,7 @@ import {
   Clock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/stores/authStore";
 import { fetchIngestionProjects, type IngestionProject } from "@/features/ingestion/api/ingestionApi";
 import { useWhiteRabbitHealth, type ScanResult } from "../api";
 import type { ProfileSummary, PersistedFieldProfile } from "../api";
@@ -46,6 +48,7 @@ import { TableSizeChart } from "../components/TableSizeChart";
 import { FkRelationshipGraph } from "../components/FkRelationshipGraph";
 import { TableAccordion } from "../components/TableAccordion";
 import { ScanHistorySidebar } from "../components/ScanHistorySidebar";
+import { ScanComparisonPanel, type ComparisonPreset } from "../components/ScanComparisonPanel";
 
 
 // ---------------------------------------------------------------------------
@@ -109,6 +112,7 @@ function transformPersistedToScanResult(
 
 export default function SourceProfilerPage() {
   const { t } = useTranslation("app");
+  const canCompare = useAuthStore((state) => state.isSuperAdmin() || state.hasPermission("profiler.view"));
 
   // -- State ----------------------------------------------------------------
   const [selectedProjectId, setSelectedProjectId] = useState<number | "">("");
@@ -116,6 +120,7 @@ export default function SourceProfilerPage() {
   const [result, setResult] = useState<ScanResult | null>(null);
   const [resultSourceName, setResultSourceName] = useState("");
   const [selectedHistoryId, setSelectedHistoryId] = useState<number | null>(null);
+  const [comparison, setComparison] = useState<ComparisonPreset | null>(null);
   const [tableSearch, setTableSearch] = useState("");
   const [sortField, setSortField] = useState<SortField>("name");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
@@ -267,10 +272,14 @@ export default function SourceProfilerPage() {
   );
 
   // -- Render ---------------------------------------------------------------
+  if (canCompare && comparison) {
+    return <ScanComparisonPanel preset={comparison} onClose={() => setComparison(null)} />;
+  }
+
   return (
     <div className="space-y-6">
       {/* Page header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-text-primary">
             {t("etl.profiler.page.title")}
@@ -280,6 +289,21 @@ export default function SourceProfilerPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {canCompare && (
+            <button
+              type="button"
+              disabled={scanProgress.isScanning}
+              onClick={() => setComparison({
+                projectId: projectIdNum || null,
+                currentId: profileHistory.some((p) => p.id === selectedHistoryId) ? selectedHistoryId : null,
+                baselineId: null,
+              })}
+              className="inline-flex items-center gap-2 rounded-lg border border-border-default bg-surface-raised px-3 py-2 text-sm font-medium text-text-primary hover:bg-surface-overlay disabled:opacity-50"
+            >
+              <GitCompareArrows size={16} className="text-accent" />
+              {t("etl.profiler.comparison.title")}
+            </button>
+          )}
           <HelpButton helpKey="source-profiler" />
           <div className="flex items-center justify-center w-10 h-10 rounded-full bg-[rgba(155,27,48,0.12)]">
             <ScanSearch size={20} className="text-primary" />
@@ -327,11 +351,11 @@ export default function SourceProfilerPage() {
                 </label>
                 <select
                   value={selectedProjectId}
-                  onChange={(e) =>
-                    setSelectedProjectId(
-                      e.target.value ? Number(e.target.value) : "",
-                    )
-                  }
+                  onChange={(e) => {
+                    setSelectedProjectId(e.target.value ? Number(e.target.value) : "");
+                    setSelectedHistoryId(null);
+                    setResult(null);
+                  }}
                   className="w-full rounded-lg bg-surface-overlay border border-border-default px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary"
                 >
                   <option value="">{t("etl.profiler.page.selectDatabase")}</option>
@@ -448,10 +472,13 @@ export default function SourceProfilerPage() {
         {/* Right: scan history */}
         <div>
           <ScanHistorySidebar
+            key={projectIdNum}
             profiles={profileHistory}
             onSelect={handleHistorySelect}
             onDelete={handleHistoryDelete}
-            onCompare={() => {}}
+            onCompare={canCompare && !scanProgress.isScanning
+              ? (currentId, baselineId) => setComparison({ projectId: projectIdNum, currentId, baselineId })
+              : undefined}
             selectedId={selectedHistoryId}
           />
         </div>
@@ -477,8 +504,6 @@ export default function SourceProfilerPage() {
           </div>
         </div>
       )}
-
-      {/* -- Comparison View (placeholder — comparison API for projects coming soon) -- */}
 
       {/* -- Results Dashboard -- */}
       {result && !scanProgress.isScanning && (
