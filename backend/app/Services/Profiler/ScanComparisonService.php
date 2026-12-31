@@ -187,7 +187,7 @@ class ScanComparisonService
             'row_count_delta' => [
                 'baseline' => $baselineRows,
                 'current' => $currentRows,
-                'delta_pct' => $baselineRows > 0
+                'delta_pct' => $baselineRows > 0 && $currentRows !== null
                     ? round(($currentRows - $baselineRows) / $baselineRows * 100, 1)
                     : null,
             ],

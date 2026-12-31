@@ -161,6 +161,23 @@ it('distinguishes frequency shifts from changes in row counts and handles zero-b
         ->and($diff['distribution_changes'][0]['total_variation_pct'])->toBe(60.0);
 });
 
+it('distinguishes an unknown row count from a measured drop to zero', function () {
+    $source = Source::factory()->create();
+    $known = makeScanProfile($source->id, []);
+    $other = makeScanProfile($source->id, []);
+    $other->update(['total_rows' => null, 'row_count' => null]);
+    $service = app(ScanComparisonService::class);
+
+    expect($service->compare($other, $known)['summary']['row_count_delta'])
+        ->toBe(['baseline' => 100, 'current' => null, 'delta_pct' => null])
+        ->and($service->compare($known, $other)['summary']['row_count_delta'])
+        ->toBe(['baseline' => null, 'current' => 100, 'delta_pct' => null]);
+
+    $other->update(['total_rows' => 0]);
+    expect($service->compare($other, $known)['summary']['row_count_delta'])
+        ->toBe(['baseline' => 100, 'current' => 0, 'delta_pct' => -100.0]);
+});
+
 it('skips flagged, missing, malformed and incompatible samples while retaining the schema diff', function () {
     $source = Source::factory()->create();
     $fields = [
