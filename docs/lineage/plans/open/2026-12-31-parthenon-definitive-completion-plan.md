@@ -122,12 +122,12 @@ S is under a day, M is one to three days, L is a week or more.
 
 ### M0. Restore and establish a true baseline
 
-- [ ] **0.1 Restore production.** Copy the Redis `appendonlydir` aside, run
+- [x] **0.1 Restore production.** Copy the Redis `appendonlydir` aside, run
   `redis-check-aof --fix` on the manifest, start the stack through
   `acumenus-app-stacks.service`, reconcile queued and in-flight jobs before
   unpausing workers, and confirm `/api/health` is 200 and Horizon is
   processing. Needs owner approval (D1): the fix truncates the damaged AOF
-  tail. [S]
+  tail. [S] — Verified 2026-12-31: [M0.1 evidence record](docs/lineage/operations/2026-12-31-m0-1-production-redis-recovery.md).
 - [ ] **0.2 Make boot safe.** Decide the restart policy (D2) and commit it;
   make Redis start after an unclean shutdown without manual repair (it also
   happened in July); add an
@@ -323,7 +323,7 @@ Decision log:
 - **Progress documentation belongs to Antigravity (Agy).** By the owner's
   instruction on 2026-12-31, Agy alone edits this file's checkboxes, evidence
   links and decision log, keeps the progress log at
-  `docs/devlog/2026-12-31-completion-progress.md`, and writes the evidence
+  `docs/lineage/timeline/sessions/2026-12-31-completion-progress.md`, and writes the evidence
   records under `docs/lineage/operations/`. Claude and Codex report each
   finished slice to Agy through Concord with the PR, commands and results.
   Scope, milestones and acceptance criteria change only through the lead.
@@ -382,3 +382,12 @@ Regression across sources: 3.4 and 3.6, at the scope decided in D11. Load:
 3.7. Chaos: 3.8. Fresh install on Ubuntu 22.04 and deploy modes: 3.10.
 Changelog v1.0.3 to v1.0.10 and tag: 5.2, 5.3. Keeping the criteria green from
 v1.1: 5.2.
+
+## Evidence index
+
+One row per closed plan item, linking its dated evidence record. Required by
+M5.3 before GA sign-off.
+
+| Item | Closed | Evidence record | Verification summary |
+|---|---|---|---|
+| M0.1 | 2026-12-31 | [2026-12-31-m0-1-production-redis-recovery.md](docs/lineage/operations/2026-12-31-m0-1-production-redis-recovery.md) | `codex:b20e65b3` archived Redis volume (SHA-256 verified), truncated 2,956 trailing NUL bytes, restarted via `acumenus-app-stacks.service`, verified 7 Horizon supervisors; `antigravity:9bf188ae` independently verified HTTP 200 on `/api/health` (`status: ok`, all services + 10 Solr cores ok), `/` and `/login`. |
