@@ -13,7 +13,7 @@ propensity-score separation failure, keeps the effect estimates blinded, and
 emits an active-comparator remediation, never reaching estimation/publication.
 """
 
-from app.orchestrator.guards import GateBlocked, GateGuard
+from app.orchestrator.guards import GateBlocked, GateGuard, LedgerUnavailable, UnknownAction
 from app.orchestrator.state_machine import (
     OrchestratorResult,
     StageOutcome,
@@ -24,8 +24,10 @@ from app.orchestrator.tools import OrchestratorTools
 __all__ = [
     "GateBlocked",
     "GateGuard",
+    "LedgerUnavailable",
     "OrchestratorResult",
     "OrchestratorTools",
     "StageOutcome",
     "StudyOrchestrator",
+    "UnknownAction",
 ]
