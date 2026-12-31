@@ -28,6 +28,38 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 11:06 UTC — M0.4 PR #385 READY for owner review (all CI & Darkstar FinnGen green)
+
+- **M0.4 (Green `main`):** Status **PR ready for owner review** (remains
+  unchecked in the plan pending owner merge and post-merge `main` nightly
+  verification).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 385` and
+    `gh run view 52948032378` at 11:06 UTC):**
+    - PR [#385](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/385)
+      (`fix/ci-r-cran-snapshot-hecate-rust` → `main`, head
+      `1ec1716f5d6c358a6f1e323c4bbf97a6d95e4c2b`) is `OPEN`, `isDraft: false`
+      (marked ready for review).
+    - PR checks: **18 `SUCCESS`, 8 `SKIPPED`, 0 failures**, including
+      `build (darkstar)` (`SUCCESS`) and `build (hecate)` (`SUCCESS`) on run
+      `52948011151`.
+    - Manual branch `FinnGen Tests` run
+      [52948032378](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/52948032378)
+      completed `success` across all 3 jobs: `Darkstar R integration
+      (nightly/manual only)`, `Frontend (FinnGen foundation Vitest + typecheck)`,
+      and `Backend (FinnGen Pest + coverage)`.
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `49ba8d92-831b-496d-a63b-580a02ea3187`):**
+    - Local `docker buildx build --check` and clean builds of both Dockerfiles
+      passed.
+    - `Rscript` comparison of `installed.packages()` against all 17 pins
+      matched exactly; `testthat::test_dir("/app/tests/testthat",
+      filter="finngen-")` passed `19` tests with `18` credential-gated skips and
+      0 failures/warnings.
+    - Hecate locked Rust 1.95 build and non-root synthetic Postgres 17 + Qdrant
+      HTTP 200 health smoke passed; `graphify update .` completed.
+    - No deployment performed; post-merge `main` nightly check remains required
+      to close M0.4.
+
 ### 11:05 UTC — M0.5 PR #387 (`cc26bcab1`) FinnGen CI green at 89.9%; M2.5 i18n findings verified
 
 - **M0.5 (One test set) update:** Remains **draft PR open** (unchecked in the
