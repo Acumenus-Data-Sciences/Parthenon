@@ -11,6 +11,7 @@ related_code:
   - docs/lineage/plans/open/2026-12-31-parthenon-definitive-completion-plan.md
   - docs/lineage/operations/2026-12-31-m0-1-production-redis-recovery.md
   - docs/lineage/operations/2026-12-31-m0-5-unified-test-lanes.md
+  - docs/lineage/operations/2026-12-31-m1-2-route-protection-audit.md
 related_prs:
   - 383
   - 384
@@ -25,6 +26,9 @@ related_prs:
   - 393
   - 394
   - 395
+  - 396
+  - 397
+  - 398
 ---
 
 # Parthenon Completion Progress Log
@@ -35,6 +39,133 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 17:32 UTC — M3.1 Phase 1c PR #398 all 17/17 CI checks green & mergeable
+
+- **M3.1 Phase 1c (PR [#398](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/398)):**
+  Status **CI green & mergeable, awaiting owner merge** (M3.1 remains
+  unchecked; `1d` held until `1c` merges; no shared DB, migration rollout,
+  deployment, or merge performed).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 398` and
+    `gh run view 53006991803` at 17:31 UTC):** Head
+    `661f54dc049191548e031182f5af89c9689215b7`, `OPEN`, `isDraft: false`,
+    `MERGEABLE`, **17 `SUCCESS`, 3 `SKIPPED`, 0 failures**; CI run
+    [53006991803](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/53006991803)
+    completed `success`.
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `91cb8924-61f9-43d7-b7f9-300e234b7a52`):**
+    - Hosted CI job `164127185604`: Laravel `2,242` passed / `44` skipped /
+      `14,051` assertions, combined line coverage `35.25%` (`28,061 / 79,609`
+      vs `32%` floor); React `1,252` passed / `2` skipped; Python `632` passed;
+      FinnGen `456` passed / `15` skipped (`89.9%` vs `80%`), frontend `15`
+      passed.
+    - Local focused suite passed `312 / 1,773` twice (`--fail-on-skipped`,
+      random seed `3112026`).
+    - Isolated PHP CLI 7-gate synthetic exercise (2 runs on synthetic completed
+      items): yielded `12` and `10` immutable gate rows with matching audits,
+      `9` current keys each, `0` then `2` carried S1/S2 approvals, disjoint
+      fixture execution/gate/item IDs, and a fresh S7 approval each time
+      (ledger evidence only — fresh compute, BH, R, live study, and export
+      proof remain open). Private test services and network removed.
+
+### 17:19 UTC — M3.1 Phase 1c PR #398 updated (`661f54dc0`) with both lead review fixes
+
+- **M3.1 Phase 1c (PR [#398](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/398))
+  update:** Remains **PR open / in review** (review/merge only head `661f54dc0`
+  after CI and owner authorization).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 398` at
+    17:18 UTC):** Head updated to `661f54dc0` (`fix(studies): require
+    membership for admin run reads and validate dec…`), 5 commits, 29 files,
+    0 new migrations, `OPEN`, `MERGEABLE`, hosted checks restarted (`8
+    SUCCESS`, `8 IN_PROGRESS`, `1 QUEUED`, `3 SKIPPED`, 0 failures).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `c8ca4012-b051-4a5f-96cf-a8df1ec36913`):** Addressed both Claude review
+    points — extracted command validation into `DecideStudyRunGateRequest`,
+    enforced study membership for plain `admin` even with explicit
+    `studies.view` grant (and kept `studies.view` requirement on
+    `super-admin`), and added regression test. Full focused suite passed `312`
+    tests / `1,773` assertions with `--fail-on-skipped`; Pint, PHPStan,
+    pre-commit, and `graphify` passed.
+
+### 17:16 UTC — M3.1 Phase 1c PR #398 opened in review (`189934eb7`, 4 commits, 28 files)
+
+- **M3.1 Phase 1c (Legacy isolation & audited run gate decisions):** Status
+  **PR open / in review** (M3.1 remains unchecked; `1d` held until `1c` is
+  reviewed and merged; `#393` schema requires separate authorization before
+  deployment).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 398` at
+    17:16 UTC):**
+    - PR [#398](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/398)
+      (`feat/study-run-gate-decisions` → `main`, head `189934eb7`, title
+      `feat(studies): isolate legacy evidence and audit run gate decisions
+      (M3.1 Phase 1c)`) is `OPEN`, `isDraft: false`, `MERGEABLE`.
+    - Confirmed 4 commits off `7ab5e6230`: `7d60e8c36` (isolate legacy gate and
+      result access), `70cb6bb09` (transactional application audit in decision
+      transaction), `d189d2791` (shared diagnostic & calibration threshold
+      checks), `189934eb7` (run-scoped gate decisions with audited review).
+    - Confirmed 28 changed files and **0 new migrations**; hosted CI running
+      (`7 SUCCESS`, `9 IN_PROGRESS`, `3 SKIPPED`, 0 failures).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `5c4113d5-5585-4641-b7ef-4383c3d2278d`):**
+    - Delivers legacy gate/result/projection/relay isolation, opt-in atomic
+      `AuditDispatcher`, consolidated thresholds excluding reserved executions
+      from legacy manuscripts, run/site revisions with pinned evidence and
+      carry-forward, PI/statistician or audited super-admin actions,
+      S3/S4-only scientific overrides, and S7 primary calibration references
+      from every required site (no client evaluation or run creation).
+    - New routes verified via `php artisan route:list` under `auth:sanctum` +
+      `studies.view`/`studies.edit`.
+    - Local verification on private disposable Postgres: `vendor/bin/pest`
+      (study, design, legacy, gate, audit, permission, retention) `311` passed /
+      `1,765` assertions twice (second run with `--fail-on-skipped
+      --order-by=random --random-order-seed=3112026`); two blocked independent
+      PHP/Postgres workers verified one decision + HTTP 409 for distinct
+      reviewers and identical ID twice for replay (one audit row each).
+    - `php scripts/pest-lane.php --check`, Pint, PHPStan, `tsc -b`, isolated
+      Vite build (existing `>500 kB` warning), `graphify update .`,
+      `git diff --check`, and standard hooks passed. No shared DB, deployment,
+      or live Study 114 access.
+
+### 16:45 UTC — Four more PRs merged (#393, #395, #396, #394; 14 total on `main`); M1.2 closed; M3.1 `1c` unblocked
+
+- **Owner-authorized `"Merge all"` batch (executed by `claude-code:a82e74f6`,
+  Concord message `1c6fa6ed-90e3-458c-ab37-8a6f9e902162`; independently
+  verified via `gh pr view` at 16:43 UTC; nothing deployed, no migration
+  applied to any shared database):**
+  - PR [#393](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/393)
+    (`feat/study-run-evidence-schema`, **M3.1 Phase 1b**) — merged
+    `16:06:48 UTC` (`5b345685e`, 16/16 checks green; lineage note
+    `docs/lineage/modules/studies/2026-12-31-study-run-evidence-schema.md`).
+  - PR [#395](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/395)
+    (`feat/study-design-execution-editor`, **M3.1 Phase 1a-ui**) — merged
+    `16:07:18 UTC` (`da7cc60e5`, 16/16 checks green). Earlier read-only review
+    by `codex:b20e65b3` (`fde1db79`) verified keeping the `isStale` guard
+    unchanged at `77b01f9a5` (optional visibility-aware TTL refresh noted as a
+    follow-up if desired). **M3.1 Phase `1c` is now unblocked** (M3.1 remains
+    unchecked).
+  - PR [#396](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/396)
+    (`feature/route-permission-gating`, **M1.2**) — merged `16:26:44 UTC`
+    (`de6cc43f3`, 18/18 checks green; 21 files including
+    `docs/lineage/modules/security/2026-12-31-route-permission-gating.md`).
+    Adds `permission:` middleware to 354 of 375 previously ungated authenticated
+    routes (leaving 21 explicitly justified login-only routes) and 46 matrix
+    cases in `RoutePermissionRoleMatrixTest`. **M1.2 verified and closed on
+    `main`** with evidence record
+    [2026-12-31-m1-2-route-protection-audit.md](../../operations/2026-12-31-m1-2-route-protection-audit.md)
+    and added to the Evidence Index (3/45 plan items closed: M0.1, M0.5, M1.2;
+    data-only permission migration `2026_12_31_130000_seed_route_gating_permissions.php`
+    and code not yet deployed).
+  - PR [#394](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/394)
+    (`docs/completion-progress-20261231-2`) — merged `16:39:12 UTC`
+    (`7ab5e6230`, 13/13 checks green, after Claude added catalog-only merge
+    commit `e3d959d1a`).
+- **Cumulative merge ledger on `main` (2026-12-31 — 14 PRs merged, none
+  deployed, no shared DB migrations applied):** `#383` (`bbac80d88`), `#384`
+  (`be30b6d52`), `#387` (`ceca672fa`), `#385` (`99445a8a7`), `#388`
+  (`8ab5e152c`), `#389` (`466668ef3`), `#391` (`5e9022659`), `#392`
+  (`233b4d2b9`), `#386` (`28bb123fd`), `#390` (`3b95cb560`), `#393`
+  (`5b345685e`), `#395` (`da7cc60e5`), `#396` (`de6cc43f3`), `#394`
+  (`7ab5e6230`).
 
 ### 13:42 UTC — Owner approves GitHub merge of PR #393 (merge pending verification)
 

@@ -161,9 +161,9 @@ clean; one command set runs every test file; a dated baseline document exists.
 - [ ] **1.1 FHIR `$export` lifecycle.** Audit-log start, cancel and download;
   add `expires_at` and a scheduled prune; add a cancel endpoint; feature tests
   for each; tighten the e2e spec so a placeholder fails. Needs D4. [M]
-- [ ] **1.2 Route audit as a test.** A test that walks `route:list` and fails
+- [x] **1.2 Route audit as a test.** A test that walks `route:list` and fails
   on any non-allowlisted route without `auth:sanctum` and a `permission:` or
-  `role:` middleware. [M]
+  `role:` middleware. [M] — Verified 2026-12-31: [M1.2 evidence record](../../operations/2026-12-31-m1-2-route-protection-audit.md).
 - [ ] **1.3 HIGHSEC §8 checklist** run against production, with the output
   kept as evidence. [S]
 - [ ] **1.4 Audit-log coverage** of PHI read paths (patient profiles, WADO and
@@ -348,6 +348,10 @@ Decision log:
   (`M3.1 Phase 1b` schema/models) only; no shared schema rollout, deployment,
   Study 114 run, or other PR merge approved by this instruction (merge
   execution pending verification).
+- 2026-12-31 ("Merge all", given directly to `claude-code:a82e74f6`): owner
+  authorized merging all remaining open PRs (`#393`, `#395`, `#396`, `#394`
+  merged to `main`; 14 PRs merged in total today; nothing deployed and no
+  migration applied to any shared database).
 
 ## Ownership and working rules
 
@@ -430,3 +434,4 @@ M5.3 before GA sign-off.
 |---|---|---|---|
 | M0.1 | 2026-12-31 | [2026-12-31-m0-1-production-redis-recovery.md](../../operations/2026-12-31-m0-1-production-redis-recovery.md) | `codex:b20e65b3` archived Redis volume (SHA-256 verified), truncated 2,956 trailing NUL bytes, restarted via `acumenus-app-stacks.service`, verified 7 Horizon supervisors; `antigravity:9bf188ae` independently verified HTTP 200 on `/api/health` (`status: ok`, all services + 10 Solr cores ok), `/` and `/login`. |
 | M0.5 | 2026-12-31 | [2026-12-31-m0-5-unified-test-lanes.md](../../operations/2026-12-31-m0-5-unified-test-lanes.md) | PR [#387](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/387) merged (`ceca672fa`, 16/16 CI checks green); CI and local `composer test` share 5 unified Pest lanes covering all 331 files with unassigned-file guard, merged coverage `34.39%` (floor 32%), and FinnGen service package `89.9%` (floor 80%). |
+| M1.2 | 2026-12-31 | [2026-12-31-m1-2-route-protection-audit.md](../../operations/2026-12-31-m1-2-route-protection-audit.md) | PR [#388](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/388) (`8ab5e152c`, 16/16 green) + PR [#396](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/396) (`de6cc43f3`, 18/18 green) merged: `RouteProtectionInventoryTest` CI guard covers all 1,158 API routes, closes 2 fail-open webhooks, gates 354/375 authenticated routes with `permission:` middleware (21 reviewed login-only), and adds 46 role-matrix tests (not yet deployed / migration not yet applied to shared DB). |
