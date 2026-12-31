@@ -168,8 +168,11 @@ class PoseidonController extends Controller
 
     public function webhook(Request $request): JsonResponse
     {
-        $secret = config('services.poseidon.webhook_secret');
-        if ($secret && $request->header('X-Poseidon-Secret') !== $secret) {
+        // Fail closed: with no secret configured this unauthenticated route
+        // would let anyone rewrite run status, so it accepts nothing.
+        $secret = (string) config('services.poseidon.webhook_secret', '');
+        $presented = (string) $request->header('X-Poseidon-Secret', '');
+        if ($secret === '' || ! hash_equals($secret, $presented)) {
             return response()->json(['message' => 'Unauthorized'], 401);
         }
 
