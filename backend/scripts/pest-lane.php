@@ -3,56 +3,70 @@
 
 declare(strict_types=1);
 
+use Parthenon\Testing\PestLanes;
+
+require_once __DIR__.'/pest-lanes.php';
+
 $root = dirname(__DIR__);
-$junit = tempnam(sys_get_temp_dir(), 'parthenon-pest-');
+$selection = $argv[1] ?? 'all';
 
-if ($junit === false) {
-    fwrite(STDERR, "Unable to allocate temporary JUnit file.\n");
+try {
+    $lanes = PestLanes::discover($root);
+} catch (RuntimeException $e) {
+    fwrite(STDERR, $e->getMessage()."\n");
     exit(2);
 }
 
-$command = array_merge([
-    PHP_BINARY,
-    $root.'/vendor/bin/pest',
-], array_slice($argv, 1), [
-    '--log-junit',
-    $junit,
-]);
+if ($selection === '--check') {
+    foreach ($lanes as $name => $paths) {
+        printf("%s: %d files\n", $name, count($paths));
+    }
+    echo 'Opt-in only (composer test:live-omop): '.PestLanes::LIVE_OMOP."\n";
+    exit(0);
+}
 
-$descriptorSpec = [
-    0 => STDIN,
-    1 => STDOUT,
-    2 => STDERR,
-];
-
-$process = proc_open($command, $descriptorSpec, $pipes, $root);
-
-if (! is_resource($process)) {
-    @unlink($junit);
-    fwrite(STDERR, "Unable to start Pest.\n");
+if ($selection === 'all') {
+    unset($lanes['live-omop']);
+} elseif (isset($lanes[$selection])) {
+    $lanes = [$selection => $lanes[$selection]];
+} else {
+    fwrite(STDERR, "Unknown test lane: $selection\n");
     exit(2);
 }
 
-$status = proc_close($process);
+foreach ($lanes as $name => $paths) {
+    if ($paths === []) {
+        fwrite(STDERR, "No test files in $name\n");
+        exit(2);
+    }
 
-if ($status === 0 || ! is_file($junit)) {
-    @unlink($junit);
-    exit($status);
+    printf("\nRunning %s (%d files)\n", $name, count($paths));
+    $command = [
+        PHP_BINARY,
+        $root.'/vendor/bin/pest',
+        ...$paths,
+        '--stop-on-failure',
+        '--fail-on-empty-test-suite',
+        '--do-not-fail-on-warning',
+        '--do-not-fail-on-risky',
+        '--do-not-fail-on-deprecation',
+        '--do-not-fail-on-phpunit-deprecation',
+        '--do-not-fail-on-phpunit-warning',
+        '--do-not-fail-on-notice',
+        '--do-not-fail-on-skipped',
+        '--do-not-fail-on-incomplete',
+        ...($name === 'live-omop' ? ['--group=live-omop', '--profile'] : ['--exclude-group=environment-bound']),
+        ...array_slice($argv, 2),
+    ];
+
+    $process = proc_open($command, [STDIN, STDOUT, STDERR], $pipes, $root);
+    if (! is_resource($process)) {
+        fwrite(STDERR, "Unable to start Pest for $name\n");
+        exit(2);
+    }
+
+    $status = proc_close($process);
+    if ($status !== 0) {
+        exit($status);
+    }
 }
-
-$report = @simplexml_load_file($junit);
-@unlink($junit);
-
-if ($report === false) {
-    exit($status);
-}
-
-$failures = 0;
-$errors = 0;
-
-foreach ($report->testsuite as $suite) {
-    $failures += (int) $suite['failures'];
-    $errors += (int) $suite['errors'];
-}
-
-exit($failures === 0 && $errors === 0 ? 0 : $status);
