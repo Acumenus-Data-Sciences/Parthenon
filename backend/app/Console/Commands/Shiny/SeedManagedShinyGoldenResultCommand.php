@@ -126,6 +126,7 @@ class SeedManagedShinyGoldenResultCommand extends Command
         ]);
 
         $result = StudyResult::create([
+            'study_run_id' => null,
             'execution_id' => $execution->id,
             'study_id' => $study->id,
             'study_analysis_id' => $analysis->id,

@@ -32,7 +32,8 @@ class StudyResultProjector
      */
     public function projectExecution(AnalysisExecution $execution): int
     {
-        if ($execution->status !== ExecutionStatus::Completed || ! is_array($execution->result_json)) {
+        if ($execution->status !== ExecutionStatus::Completed || ! is_array($execution->result_json)
+            || $execution->studyRunItem()->exists()) {
             return 0;
         }
 
@@ -83,6 +84,7 @@ class StudyResultProjector
     private function latestCompletedExecution(StudyAnalysis $studyAnalysis): ?AnalysisExecution
     {
         return AnalysisExecution::query()
+            ->whereDoesntHave('studyRunItem')
             ->where('analysis_type', $studyAnalysis->analysis_type)
             ->where('analysis_id', $studyAnalysis->analysis_id)
             ->where('status', ExecutionStatus::Completed)
@@ -97,6 +99,7 @@ class StudyResultProjector
         foreach ($rows as $row) {
             $result = StudyResult::firstOrNew([
                 'study_id' => $studyAnalysis->study_id,
+                'study_run_id' => null,
                 'study_analysis_id' => $studyAnalysis->id,
                 'result_type' => $row['result_type'],
                 'site_id' => null,

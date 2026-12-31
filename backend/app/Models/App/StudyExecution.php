@@ -70,6 +70,6 @@ class StudyExecution extends Model
      */
     public function results(): HasMany
     {
-        return $this->hasMany(StudyResult::class, 'execution_id');
+        return $this->hasMany(StudyResult::class, 'execution_id')->whereNull('study_results.study_run_id');
     }
 }

@@ -129,6 +129,7 @@ class SeedHtnV5Fixture extends Command
         DB::transaction(function () use ($studyId, $rows): void {
             // Idempotent: clear this fixture's own prior rows only.
             StudyResult::query()
+                ->whereNull('study_run_id')
                 ->where('study_id', $studyId)
                 ->whereIn('result_type', self::V5_RESULT_TYPES)
                 ->delete();
@@ -136,6 +137,7 @@ class SeedHtnV5Fixture extends Command
             foreach ($rows as $row) {
                 StudyResult::create([
                     'study_id' => $studyId,
+                    'study_run_id' => null,
                     'study_analysis_id' => $row['analysis_id'],
                     'result_type' => $row['type'],
                     'summary_data' => $this->stamp($row['data']),

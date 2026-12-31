@@ -198,7 +198,7 @@ class Study extends Model
      */
     public function results(): HasMany
     {
-        return $this->hasMany(StudyResult::class);
+        return $this->hasMany(StudyResult::class)->whereNull('study_results.study_run_id');
     }
 
     /**
@@ -206,7 +206,13 @@ class Study extends Model
      */
     public function gates(): HasMany
     {
-        return $this->hasMany(StudyGate::class);
+        return $this->hasMany(StudyGate::class)->whereNull('study_gates.study_run_id');
+    }
+
+    /** @return HasMany<StudyRun, $this> */
+    public function runs(): HasMany
+    {
+        return $this->hasMany(StudyRun::class);
     }
 
     /**
