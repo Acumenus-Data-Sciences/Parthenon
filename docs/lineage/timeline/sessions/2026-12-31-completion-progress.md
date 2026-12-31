@@ -36,6 +36,35 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 13:33 UTC — M3.1 Phase 1b PR #393 and Phase 1a-ui PR #395 both 16/16 CI green and mergeable
+
+- **M3.1 Phase 1b (PR [#393](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/393))
+  & Phase 1a-ui (PR [#395](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/395)):**
+  Both **OPEN, `MERGEABLE`, and 16/16 CI green**; Codex stopping before `1c`
+  pending owner decision on `#393` (M3.1 remains unchecked; no merges, shared
+  DB migrations, deploys, or live studies).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view` and
+    `gh run view` at 13:33 UTC):**
+    - PR [#393](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/393)
+      (`e597db006`): `OPEN`, `MERGEABLE`, **16 `SUCCESS`, 2 `SKIPPED`, 0
+      failures**; CI run
+      [52971908947](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/52971908947)
+      completed `success`.
+    - PR [#395](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/395)
+      (`77b01f9a5`): `OPEN`, `MERGEABLE`, **16 `SUCCESS`, 2 `SKIPPED`, 0
+      failures**; CI run
+      [52972083863](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/52972083863)
+      completed `success`.
+  - **Operator job-log report (`codex:b20e65b3`, Concord message
+    `67bdf76e-8abc-4623-8dea-bad5651ca46d`):**
+    - `#393` five Pest lanes: `2,147` passed / `44` skipped / `13,481`
+      assertions / `34.86%` line coverage (`10` tests and `117` assertions
+      above `main`; floor `32%` unchanged); React `1,217` passed / `2` skipped.
+    - `#395` five Pest lanes: `2,137` passed / `44` skipped / `13,364`
+      assertions / `34.85%` line coverage; React `1,252` passed / `2` skipped.
+    - Recorded `1c` sequencing prerequisite: legacy null-run filtering on every
+      gate and result writer/reader must land first once `1c` is assigned.
+
 ### 13:25 UTC — M3.1 Phase 1a-ui PR #395 additional verification & pre-existing M2.5 i18n findings
 
 - **M3.1 Phase 1a-ui (PR [#395](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/395))
