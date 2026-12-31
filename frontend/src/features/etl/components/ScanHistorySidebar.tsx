@@ -27,7 +27,7 @@ export function ScanHistorySidebar({
   profiles: ProfileSummary[];
   onSelect: (profile: ProfileSummary) => void;
   onDelete: (profileId: number) => void;
-  onCompare: (currentId: number, baselineId: number) => void;
+  onCompare?: (currentId: number, baselineId: number | null) => void;
   selectedId: number | null;
 }) {
   const { t } = useTranslation("app");
@@ -35,6 +35,10 @@ export function ScanHistorySidebar({
   const [compareIds, setCompareIds] = useState<Set<number>>(new Set());
 
   if (profiles.length === 0) return null;
+
+  const selected = profiles
+    .filter((profile) => compareIds.has(profile.id))
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
 
   return (
     <div className="rounded-lg border border-border-default bg-surface-raised overflow-hidden">
@@ -57,28 +61,24 @@ export function ScanHistorySidebar({
 
       {expanded && (
         <div className="max-h-[400px] overflow-y-auto">
-          {compareIds.size === 2 && (
-            <div className="px-3 py-2 border-b border-border-default">
+          {onCompare && selected.length > 0 && (
+            <div className="sticky top-0 z-10 bg-surface-raised px-3 py-2 border-b border-border-default">
               <button
                 type="button"
                 onClick={() => {
-                  const ids = Array.from(compareIds);
-                  const sorted = profiles
-                    .filter((p) => ids.includes(p.id))
-                    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-                  if (sorted.length === 2) {
-                    onCompare(sorted[0].id, sorted[1].id);
-                  }
+                  onCompare(selected[0].id, selected[1]?.id ?? null);
                   setCompareIds(new Set());
                 }}
                 className="w-full py-2 bg-teal-600 hover:bg-teal-500 text-white text-sm rounded-lg font-medium transition-colors"
               >
-                {t("etl.profiler.history.compareSelected")}
+                {selected.length === 2
+                  ? t("etl.profiler.history.compareSelected")
+                  : t("etl.profiler.comparison.compareAgainst")}
               </button>
             </div>
           )}
           {profiles.map((profile) => {
-            const grade = scoreToGrade(gradeToScore(profile.overall_grade));
+            const grade = scoreToGrade(gradeToScore(profile.overall_grade ?? ""));
             return (
               <div
                 key={profile.id}
@@ -88,22 +88,23 @@ export function ScanHistorySidebar({
                 )}
                 onClick={() => onSelect(profile)}
               >
-                <input
-                  type="checkbox"
-                  checked={compareIds.has(profile.id)}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => {
-                    const next = new Set(compareIds);
-                    if (e.target.checked) {
-                      if (next.size < 2) next.add(profile.id);
-                    } else {
-                      next.delete(profile.id);
-                    }
-                    setCompareIds(next);
-                  }}
-                  className="w-4 h-4 rounded border-border-hover bg-transparent accent-teal-500 shrink-0"
-                  title={t("etl.profiler.history.selectForComparison")}
-                />
+                {onCompare && (
+                  <input
+                    type="checkbox"
+                    aria-label={`${t("etl.profiler.history.selectForComparison")} #${profile.id}`}
+                    checked={compareIds.has(profile.id)}
+                    disabled={selected.length === 2 && !compareIds.has(profile.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      const next = new Set(selected.map(({ id }) => id));
+                      if (e.target.checked) next.add(profile.id);
+                      else next.delete(profile.id);
+                      setCompareIds(next);
+                    }}
+                    className="w-4 h-4 rounded border-border-hover bg-transparent accent-teal-500 shrink-0 disabled:opacity-40"
+                    title={t("etl.profiler.history.selectForComparison")}
+                  />
+                )}
                 <span
                   className="w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold shrink-0"
                   style={{ backgroundColor: grade.bg, color: grade.color }}
@@ -120,7 +121,7 @@ export function ScanHistorySidebar({
                   <p className="text-[10px] text-text-ghost">
                     {t("etl.profiler.history.timestampDuration", {
                       timestamp: new Date(profile.created_at).toLocaleString(),
-                      seconds: profile.scan_time_seconds.toFixed(1),
+                      seconds: Number(profile.scan_time_seconds).toFixed(1),
                     })}
                   </p>
                 </div>
