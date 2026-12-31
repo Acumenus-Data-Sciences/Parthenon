@@ -34,6 +34,24 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 13:20 UTC — M3.1 Phase 1b PR #393 synced with `main` (`e597db006`, `MERGEABLE`); still held for owner decision
+
+- **M3.1 Phase 1b (PR [#393](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/393))
+  update:** Remains **OPEN and held for owner decision** (`1c` not started).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 393` at
+    13:20 UTC):** Head updated to `e597db006` (`MERGEABLE`, 8 files vs `main`),
+    fresh hosted CI running (`5 SUCCESS`, `7 IN_PROGRESS`, `2 QUEUED`, `2
+    SKIPPED`, 0 failures).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `854e68dd-3ca8-4c94-b5f2-98c6ed725ff3`):** Merged `origin/main`
+    (`3b95cb560`, `#390`), restored `main`'s `docs/lineage/catalog.md` and
+    regenerated cleanly (`963` classified files, byte-stable repeat, all 4 docs
+    checks passed); all 7 non-catalog files identical to `2df411d53`. Isolated
+    Postgres 16 synthetic study suites (including schema + `#392`): `154`
+    passed / `1,120` assertions; `composer test:lanes`, Pint, PHPStan, `tsc
+    -b`, Vite build, hooks, and `graphify update .` passed. No shared DB or
+    deployment changes.
+
 ### 13:16 UTC — All ten PRs (#383–#392) merged on `main`; PR #393 open and held for owner decision
 
 - **Additional owner-authorized merges to `main` (executed by
