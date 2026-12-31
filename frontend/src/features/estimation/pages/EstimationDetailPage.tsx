@@ -257,6 +257,15 @@ export default function EstimationDetailPage() {
         <EstimationDesigner estimation={estimation} />
       ) : (
         <div className="space-y-6">
+          {estimation.design_json.propensityScore?.enabled &&
+            estimation.design_json.propensityScore.method === "iptw" && (
+              <p
+                role="alert"
+                className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning"
+              >
+                {t("analyses.auto.iPTWResultsUnadjusted_c07f3d")}
+              </p>
+            )}
           <EstimationResults execution={activeExec} />
 
           {/* Execution History */}

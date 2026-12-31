@@ -451,6 +451,11 @@ const enAnalysisResources: MessageTree = {
       pSAdjustmentMethod_e5c5b3: "PS adjustment method",
       pSAUC_0092fa: "PS AUC",
       pSAUC_ef1041: "PS AUC",
+      iPTWNotAvailable_4d1c7a: "IPTW (not available)",
+      iPTWNotImplementedWarning_9b2e51:
+        "IPTW is not implemented. Earlier runs with this option trimmed the propensity-score tails and fitted an unweighted model, so their estimates are not adjusted for confounding. Choose matching or stratification to save or run this analysis.",
+      iPTWResultsUnadjusted_c07f3d:
+        "This analysis was designed with IPTW, which was never implemented. Results below came from an unweighted model after trimming the propensity-score tails and are not adjusted for confounding. Do not report them as adjusted estimates.",
       pSMatching_70940f: "PS matching",
       pSStratification_d30504: "PS stratification",
       pValue_925c64: "P value",
