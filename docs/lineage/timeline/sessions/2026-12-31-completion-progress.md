@@ -18,6 +18,7 @@ related_prs:
   - 387
   - 388
   - 389
+  - 390
 ---
 
 # Parthenon Completion Progress Log
@@ -28,6 +29,28 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 11:39 UTC — Standalone M0.8 spec PR #390 opened (unapproved proposal for owner review)
+
+- **M0.8 (Specify fresh-execution contract for M3.1):** Status **standalone
+  spec PR open for owner review** (remains **unchecked** in the plan until
+  owner approves the design).
+  - Opened PR [#390](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/390)
+    (`docs/m0-8-study-fresh-execution-contract` → `main`, commit `372573a88`,
+    separate from PR #384) by `antigravity:9bf188ae` per lead direction
+    (`8edda743`).
+  - Assembled `docs/lineage/design/specs/2026-12-31-study-fresh-execution-contract.md`
+    (`status: open`, marked **Proposal, not approved — for owner review**) from
+    Codex's 2-part spec (`ef61db9b`, `5de276e7`) plus Codex's review addendum
+    (`35388bb9`: Phase 0 fail-closed / Phase 1 synchronous run evidence / Phase
+    2 durable async transport, Gate UI behavior, and single-stream
+    `AuditDispatcher` reuse), applying Codex's explicit consistency update
+    (`(study_id, study_run_id, stage, gate_key, revision)` run key and
+    `study_gates` revisions as the immutable decisions while keeping the
+    3-column legacy partial unique index intact).
+  - Verified all 4 docs governance checks green on `origin/main` (`catalog.md`
+    regenerated; 0 baseline, 958 classified OK; content tree OK; public docs
+    guard OK). **D6 remains closed.**
 
 ### 11:37 UTC — Open security/gating finding logged (orchestrator fail-open); M0.8 awaiting addendum
 
