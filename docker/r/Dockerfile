@@ -104,6 +104,9 @@ RUN JAVA_HOME=$(dirname $(dirname $(readlink -f $(which java)))) \
 # snapshot across all layers, including transitive remotes installs.
 # Validate the FinnGen suite and HADES parity before advancing the date.
 ARG CRAN_REPO=https://packagemanager.posit.co/cran/__linux__/noble/2026-06-19
+# Non-interactive remotes otherwise replaces earlier pins (e.g. DatabaseConnector
+# 7.1.0) with newer r-universe releases when installing the next package.
+ARG R_REMOTES_UPGRADE=never
 
 # ── Pinned package versions (2026-03-26) ────────────────────────────
 # Pin versions to prevent rolling-release breakage.
