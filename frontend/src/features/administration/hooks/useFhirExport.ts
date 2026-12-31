@@ -1,5 +1,7 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ACTIVE_FHIR_EXPORT_STATUSES,
+  cancelFhirExport,
   downloadFhirExportFile,
   fetchFhirExportStatus,
   startFhirExport,
@@ -21,8 +23,19 @@ export function useFhirExportStatus(jobId: string | null) {
     // Poll until the job reaches a terminal state.
     refetchInterval: (query) => {
       const status = (query.state.data as FhirExportJob | undefined)?.status;
-      return status === "completed" || status === "failed" ? false : 3000;
+      return status === undefined || ACTIVE_FHIR_EXPORT_STATUSES.includes(status)
+        ? 3000
+        : false;
     },
+  });
+}
+
+export function useCancelFhirExport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => cancelFhirExport(id),
+    onSuccess: (_data, id) =>
+      queryClient.invalidateQueries({ queryKey: ["admin", "fhir-export", id] }),
   });
 }
 

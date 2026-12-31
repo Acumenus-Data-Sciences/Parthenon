@@ -212,9 +212,10 @@ export interface PaginatedProfiles {
 // API functions — Source Profiler (persisted)
 // ---------------------------------------------------------------------------
 
-export async function fetchProfileHistory(sourceId: number): Promise<PaginatedProfiles> {
+export async function fetchProfileHistory(sourceId: number, page = 1): Promise<PaginatedProfiles> {
   const { data } = await apiClient.get<PaginatedProfiles>(
     `/sources/${sourceId}/scan-profiles`,
+    { params: { page } },
   );
   return data;
 }
@@ -254,41 +255,81 @@ export async function deleteProfile(sourceId: number, profileId: number): Promis
 // Types — Scan Comparison
 // ---------------------------------------------------------------------------
 
+interface ComparedField {
+  table: string;
+  column: string;
+}
+
+interface MetricChange extends ComparedField {
+  metric: "null_pct" | "distinct_count";
+  baseline: number;
+  current: number;
+  delta: number;
+}
+
 export interface ComparisonData {
   summary: {
-    grade_change: { baseline: string; current: string };
+    grade_change: { baseline: string | null; current: string | null };
     regressions: number;
     improvements: number;
     schema_changes: number;
-    row_count_delta: { baseline: number; current: number; delta_pct: number };
+    vocabulary_changes: number;
+    distribution_changes: number;
+    compared_distributions: number;
+    row_count_delta: { baseline: number; current: number; delta_pct: number | null };
   };
-  regressions: Array<{
-    table: string;
-    column: string;
-    metric: string;
-    baseline: number;
-    current: number;
-    delta: number;
-  }>;
-  improvements: Array<{
-    table: string;
-    column: string;
-    metric: string;
-    baseline: number;
-    current: number;
-    delta: number;
-  }>;
-  schema_changes: Array<{
-    table: string;
-    column: string;
-    change: string;
+  regressions: MetricChange[];
+  improvements: MetricChange[];
+  schema_changes: Array<ComparedField & {
+    change: "added" | "removed" | "type_changed";
     type: string;
+    baseline_type?: string;
+    current_type?: string;
   }>;
+  vocabulary_changes: Array<ComparedField & {
+    baseline: number;
+    current: number;
+    added: number;
+    removed: number;
+  }>;
+  distribution_changes: Array<ComparedField & {
+    baseline_top_pct: number;
+    current_top_pct: number;
+    total_variation_pct: number;
+  }>;
+}
+
+export interface CrossComparison {
+  current_label: string;
+  baseline_label: string;
+  data: ComparisonData;
 }
 
 // ---------------------------------------------------------------------------
 // API functions — Scan Comparison
 // ---------------------------------------------------------------------------
+
+export async function fetchCrossComparison(
+  currentId: number,
+  baselineId: number,
+): Promise<CrossComparison> {
+  const { data } = await apiClient.get<CrossComparison>("/scan-profiles/compare", {
+    params: { current: currentId, baseline: baselineId },
+  });
+  return data;
+}
+
+export async function fetchComparisonProjects(page: number) {
+  const { data } = await apiClient.get<{
+    data: { id: number; name: string }[];
+    current_page: number;
+    last_page: number;
+  }>("/ingestion-projects", { params: { page, per_page: 50 } });
+  return {
+    projects: data.data.map(({ id, name }) => ({ id, name })),
+    nextPage: data.current_page < data.last_page ? data.current_page + 1 : undefined,
+  };
+}
 
 export async function fetchComparison(
   sourceId: number,
@@ -575,9 +616,10 @@ export async function completeScan(
 // Ingestion Project Profiler API
 // ---------------------------------------------------------------------------
 
-export async function fetchProjectProfileHistory(projectId: number): Promise<PaginatedProfiles> {
+export async function fetchProjectProfileHistory(projectId: number, page = 1): Promise<PaginatedProfiles> {
   const { data } = await apiClient.get<PaginatedProfiles>(
     `/ingestion-projects/${projectId}/scan-profiles`,
+    { params: { page } },
   );
   return data;
 }

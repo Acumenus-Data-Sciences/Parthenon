@@ -14,7 +14,19 @@ export const FHIR_RESOURCE_TYPES = [
 
 export type FhirResourceType = (typeof FHIR_RESOURCE_TYPES)[number];
 
-export type FhirExportStatus = "pending" | "processing" | "completed" | "failed";
+export type FhirExportStatus =
+  | "pending"
+  | "processing"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "expired";
+
+// Statuses in which the job can still change, so the page keeps polling.
+export const ACTIVE_FHIR_EXPORT_STATUSES: readonly FhirExportStatus[] = [
+  "pending",
+  "processing",
+];
 
 export interface FhirExportFile {
   resource_type: string;
@@ -29,7 +41,15 @@ export interface FhirExportJob {
   files: FhirExportFile[] | null;
   started_at: string | null;
   finished_at: string | null;
+  // Optional: absent on responses from a backend older than the lifecycle release.
+  expires_at?: string | null;
+  cancelled_at?: string | null;
   error_message: string | null;
+}
+
+export interface CancelFhirExportResponse {
+  id: string;
+  status: FhirExportStatus;
 }
 
 export interface StartFhirExportResponse {
@@ -54,6 +74,12 @@ export async function startFhirExport(
 
 export async function fetchFhirExportStatus(id: string): Promise<FhirExportJob> {
   const { data } = await apiClient.get<FhirExportJob>(`/fhir/$export/${id}`);
+  return data;
+}
+
+// Cancels a queued or running export, or deletes the files of a finished one.
+export async function cancelFhirExport(id: string): Promise<CancelFhirExportResponse> {
+  const { data } = await apiClient.delete<CancelFhirExportResponse>(`/fhir/$export/${id}`);
   return data;
 }
 
