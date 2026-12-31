@@ -32,13 +32,7 @@ class CohortGenerationService
     public function generate(CohortDefinition $cohortDef, Source $source): CohortGeneration
     {
         $generation = CohortWriteReservation::guard($source->id, [$cohortDef->id], function () use ($cohortDef, $source) {
-            $existing = CohortGeneration::where('cohort_definition_id', $cohortDef->id)
-                ->where('source_id', $source->id)
-                ->where('status', ExecutionStatus::Queued)
-                ->where('created_at', '>=', now()->subMinutes(15))
-                ->orderByDesc('id')
-                ->lockForUpdate()
-                ->first();
+            $existing = CohortWriteReservation::queued($source->id, $cohortDef->id);
 
             if ($existing !== null) {
                 $existing->update([
@@ -57,7 +51,7 @@ class CohortGenerationService
             ]);
         });
 
-        return $this->materialize($cohortDef, $source, $generation);
+        return CohortWriteReservation::whileWriting($generation, fn () => $this->materialize($cohortDef, $source, $generation));
     }
 
     public function compile(CohortDefinition $cohortDef, Source $source): string

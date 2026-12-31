@@ -458,16 +458,19 @@ class CohortDefinitionController extends Controller
         try {
             $source = Source::with('daimons')->findOrFail($validated['source_id']);
 
-            // Create the generation record in Queued status
-            $generation = CohortWriteReservation::guard($source->id, [$cohortDefinition->id], fn () => CohortGeneration::create([
-                'cohort_definition_id' => $cohortDefinition->id,
-                'source_id' => $source->id,
-                'status' => ExecutionStatus::Queued,
-                'started_at' => now(),
-            ]));
+            // Duplicate clicks must refer to the same queued attempt as the unique job.
+            $generation = CohortWriteReservation::guard($source->id, [$cohortDefinition->id],
+                fn () => CohortWriteReservation::queued($source->id, $cohortDefinition->id)
+                    ?? CohortGeneration::create([
+                        'cohort_definition_id' => $cohortDefinition->id,
+                        'source_id' => $source->id,
+                        'status' => ExecutionStatus::Queued,
+                        'started_at' => now(),
+                    ]));
 
-            // Dispatch the job
-            GenerateCohortJob::dispatch($cohortDefinition, $source);
+            if ($generation->wasRecentlyCreated) {
+                GenerateCohortJob::dispatch($cohortDefinition, $source);
+            }
 
             return response()->json([
                 'data' => $generation,

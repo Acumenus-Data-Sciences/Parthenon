@@ -22,6 +22,22 @@ use Throwable;
  */
 final class CohortWriteReservation
 {
+    private const QUEUE_MINUTES = 15;
+
+    // GenerateCohortJob::$timeout plus a grace period for worker shutdown.
+    // This is a legacy admission rule, never a study-run deadline.
+    private const WRITER_SECONDS = 7200 + 900;
+
+    /** Called under the admission lock by both the dispatcher and the worker. */
+    public static function queued(int $sourceId, int $cohortId): ?CohortGeneration
+    {
+        return CohortGeneration::query()->where('source_id', $sourceId)
+            ->where('cohort_definition_id', $cohortId)
+            ->where('status', ExecutionStatus::Queued)
+            ->where('created_at', '>=', now()->subMinutes(self::QUEUE_MINUTES))
+            ->orderByDesc('id')->lockForUpdate()->first();
+    }
+
     /**
      * @template T
      *
@@ -54,20 +70,78 @@ final class CohortWriteReservation
                 throw new ConflictHttpException('Cohort membership is reserved by a study run.');
             }
 
-            // A normal worker may consume its own queued row. A new run or
-            // maintenance command may never preempt it.
-            $busy = [ExecutionStatus::Pending, ExecutionStatus::Running];
-            if ($reserve) {
-                $busy[] = ExecutionStatus::Queued;
-            }
-            if (CohortGeneration::query()->whereIn('source_id', $sources)
+            // A queued job always re-enters this guard before writing. Once
+            // outside the adoption window its old row cannot reserve a cohort.
+            $writers = CohortGeneration::query()->whereIn('source_id', $sources)
                 ->when($cohorts !== [], fn ($q) => $q->whereIn('cohort_definition_id', $cohorts))
-                ->whereIn('status', $busy)->exists()) {
-                throw new ConflictHttpException('A cohort writer is already queued or active.');
+                ->where(function ($q) use ($reserve) {
+                    $q->whereIn('status', [ExecutionStatus::Pending, ExecutionStatus::Running]);
+                    if ($reserve) {
+                        $q->orWhere(fn ($queued) => $queued->where('status', ExecutionStatus::Queued)
+                            ->where('created_at', '>=', now()->subMinutes(self::QUEUE_MINUTES)));
+                    }
+                })->orderBy('id')->get(['id', 'status', 'started_at', 'created_at', 'updated_at']);
+            foreach ($writers as $writer) {
+                if (! self::expireStandalone($writer)) {
+                    throw new ConflictHttpException('A cohort writer is already queued or active.');
+                }
             }
 
             return $admit();
         });
+    }
+
+    private static function expireStandalone(CohortGeneration $writer): bool
+    {
+        // Untimed legacy attempts have no freshness claim. A study link or
+        // a live session still takes precedence, regardless of age.
+        $since = $writer->started_at ?? $writer->created_at ?? $writer->updated_at;
+        if ($writer->status === ExecutionStatus::Queued || $since?->gte(now()->subSeconds(self::WRITER_SECONDS))
+            || StudyRunItem::where('cohort_generation_id', $writer->id)->exists()
+            || ! DB::scalar('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))', [self::writerKey($writer)])) {
+            return false;
+        }
+
+        // A racing completion must not be overwritten. The transaction-level
+        // lock also stops a suspended writer resuming before admission commits.
+        return CohortGeneration::query()->whereKey($writer->id)->where('status', $writer->status)->update([
+            'status' => ExecutionStatus::Failed, 'completed_at' => now(),
+            'fail_message' => 'Standalone generation expired without a live writer.',
+        ]) === 1;
+    }
+
+    private static function writerKey(CohortGeneration $generation): string
+    {
+        return 'parthenon:cohort-generation:'.$generation->id;
+    }
+
+    /**
+     * An active maintenance command can outlast the queue timeout. Hold a
+     * session lock on just its generation, without an app transaction or a
+     * source row lock. PostgreSQL releases it when a dead worker disconnects.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $write
+     * @return T
+     */
+    public static function whileWriting(CohortGeneration $generation, Closure $write): mixed
+    {
+        $db = $generation->getConnection();
+        $key = [self::writerKey($generation)];
+        if (! $db->scalar('SELECT pg_try_advisory_lock(hashtextextended(?, 0))', $key, false)) {
+            throw new ConflictHttpException('Cohort writer is already active or being reconciled.');
+        }
+        try {
+            // A suspended process may have expired between admission and SQL.
+            if (! CohortGeneration::query()->useWritePdo()->whereKey($generation->id)->where('status', ExecutionStatus::Running)->exists()) {
+                throw new ConflictHttpException('Cohort writer is no longer active.');
+            }
+
+            return $write();
+        } finally {
+            $db->scalar('SELECT pg_advisory_unlock(hashtextextended(?, 0))', $key, false);
+        }
     }
 
     /**
@@ -90,21 +164,23 @@ final class CohortWriteReservation
             return [$cohort, $generation];
         });
 
-        try {
-            $count = DB::connection($connection)->transaction(fn () => $write($cohort->id));
-        } catch (Throwable $error) {
+        return self::whileWriting($generation, function () use ($connection, $write, $cohort, $generation) {
+            try {
+                $count = DB::connection($connection)->transaction(fn () => $write($cohort->id));
+            } catch (Throwable $error) {
+                $generation->update([
+                    'status' => ExecutionStatus::Failed, 'completed_at' => now(),
+                    'fail_message' => 'Cohort membership replacement failed.',
+                ]);
+                throw $error;
+            }
+            // Failure to acknowledge a committed write leaves a running
+            // attempt for reconciliation. Never overwrite an older result.
             $generation->update([
-                'status' => ExecutionStatus::Failed, 'completed_at' => now(),
-                'fail_message' => 'Cohort membership replacement failed.',
+                'status' => ExecutionStatus::Completed, 'completed_at' => now(), 'person_count' => $count,
             ]);
-            throw $error;
-        }
-        // Failure to acknowledge a committed write leaves the running fence
-        // in place for reconciliation. Never overwrite an older generation.
-        $generation->update([
-            'status' => ExecutionStatus::Completed, 'completed_at' => now(), 'person_count' => $count,
-        ]);
 
-        return [$cohort, $count];
+            return [$cohort, $count];
+        });
     }
 }
