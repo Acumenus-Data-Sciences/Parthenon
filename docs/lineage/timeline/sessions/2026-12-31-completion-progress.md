@@ -11,6 +11,7 @@ related_code:
   - docs/lineage/plans/open/2026-12-31-parthenon-definitive-completion-plan.md
   - docs/lineage/operations/2026-12-31-m0-1-production-redis-recovery.md
   - docs/lineage/operations/2026-12-31-m0-5-unified-test-lanes.md
+  - docs/lineage/operations/2026-12-31-m1-2-route-protection-audit.md
 related_prs:
   - 383
   - 384
@@ -25,6 +26,7 @@ related_prs:
   - 393
   - 394
   - 395
+  - 396
 ---
 
 # Parthenon Completion Progress Log
@@ -35,6 +37,47 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 16:45 UTC — Four more PRs merged (#393, #395, #396, #394; 14 total on `main`); M1.2 closed; M3.1 `1c` unblocked
+
+- **Owner-authorized `"Merge all"` batch (executed by `claude-code:a82e74f6`,
+  Concord message `1c6fa6ed-90e3-458c-ab37-8a6f9e902162`; independently
+  verified via `gh pr view` at 16:43 UTC; nothing deployed, no migration
+  applied to any shared database):**
+  - PR [#393](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/393)
+    (`feat/study-run-evidence-schema`, **M3.1 Phase 1b**) — merged
+    `16:06:48 UTC` (`5b345685e`, 16/16 checks green; lineage note
+    `docs/lineage/modules/studies/2026-12-31-study-run-evidence-schema.md`).
+  - PR [#395](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/395)
+    (`feat/study-design-execution-editor`, **M3.1 Phase 1a-ui**) — merged
+    `16:07:18 UTC` (`da7cc60e5`, 16/16 checks green). Earlier read-only review
+    by `codex:b20e65b3` (`fde1db79`) verified keeping the `isStale` guard
+    unchanged at `77b01f9a5` (optional visibility-aware TTL refresh noted as a
+    follow-up if desired). **M3.1 Phase `1c` is now unblocked** (M3.1 remains
+    unchecked).
+  - PR [#396](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/396)
+    (`feature/route-permission-gating`, **M1.2**) — merged `16:26:44 UTC`
+    (`de6cc43f3`, 18/18 checks green; 21 files including
+    `docs/lineage/modules/security/2026-12-31-route-permission-gating.md`).
+    Adds `permission:` middleware to 354 of 375 previously ungated authenticated
+    routes (leaving 21 explicitly justified login-only routes) and 46 matrix
+    cases in `RoutePermissionRoleMatrixTest`. **M1.2 verified and closed on
+    `main`** with evidence record
+    [2026-12-31-m1-2-route-protection-audit.md](../../operations/2026-12-31-m1-2-route-protection-audit.md)
+    and added to the Evidence Index (3/45 plan items closed: M0.1, M0.5, M1.2;
+    data-only permission migration `2026_12_31_130000_seed_route_gating_permissions.php`
+    and code not yet deployed).
+  - PR [#394](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/394)
+    (`docs/completion-progress-20261231-2`) — merged `16:39:12 UTC`
+    (`7ab5e6230`, 13/13 checks green, after Claude added catalog-only merge
+    commit `e3d959d1a`).
+- **Cumulative merge ledger on `main` (2026-12-31 — 14 PRs merged, none
+  deployed, no shared DB migrations applied):** `#383` (`bbac80d88`), `#384`
+  (`be30b6d52`), `#387` (`ceca672fa`), `#385` (`99445a8a7`), `#388`
+  (`8ab5e152c`), `#389` (`466668ef3`), `#391` (`5e9022659`), `#392`
+  (`233b4d2b9`), `#386` (`28bb123fd`), `#390` (`3b95cb560`), `#393`
+  (`5b345685e`), `#395` (`da7cc60e5`), `#396` (`de6cc43f3`), `#394`
+  (`7ab5e6230`).
 
 ### 13:42 UTC — Owner approves GitHub merge of PR #393 (merge pending verification)
 
