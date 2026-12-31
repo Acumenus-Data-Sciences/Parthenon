@@ -15,8 +15,18 @@
 
 library(EmpiricalCalibration)
 
-# Minimum informative negative controls required to fit a stable null.
+# Legacy analyses only. A study run must supply the locked minimum (default 25).
 CALIBRATION_MIN_CONTROLS <- 5L
+
+run_calibration_minimum <- function(run) {
+  if (is.null(run)) return(CALIBRATION_MIN_CONTROLS)
+  n <- run$min_informative_negative_controls
+  if (!is.numeric(n) || length(n) != 1L || !is.finite(n) || n < 1 ||
+      n > .Machine$integer.max || n != floor(n)) {
+    stop("A locked integer control minimum is required for a study run")
+  }
+  as.integer(n)
+}
 
 # Coerce a possibly-NULL value to a scalar numeric (NA on failure).
 .cal_num <- function(x) {
@@ -74,7 +84,8 @@ CALIBRATION_MIN_CONTROLS <- 5L
 # estimates: list of {outcome_id, outcome_name, log_hr|log_rr, se_log_hr|se_log_rr}
 # negative_controls: list of {outcome_id, log_rr, se_log_rr}
 # Returns a list whose `status` is "completed" or "insufficient_controls".
-compute_calibration <- function(estimates, negative_controls, min_controls = CALIBRATION_MIN_CONTROLS) {
+compute_calibration <- function(estimates, negative_controls, min_controls = CALIBRATION_MIN_CONTROLS,
+                                full_precision = FALSE) {
   negative_controls <- .cal_rows(negative_controls %||% list())
   estimates <- .cal_rows(estimates %||% list())
   min_controls <- as.integer(min_controls)
@@ -115,6 +126,8 @@ compute_calibration <- function(estimates, negative_controls, min_controls = CAL
     error = function(e) NA_real_
   ))
 
+  # The study's secondary family is corrected before display rounding.
+  value <- function(x, digits) if (full_precision) unname(x) else round(x, digits)
   calibrated <- list()
   for (est in estimates) {
     lr <- .cal_num(est$log_hr %||% est$log_rr)
@@ -150,11 +163,11 @@ compute_calibration <- function(estimates, negative_controls, min_controls = CAL
     calibrated[[length(calibrated) + 1]] <- list(
       outcome_id        = est$outcome_id %||% NA,
       outcome_name      = est$outcome_name %||% NA,
-      calibrated_log_rr = round(as.numeric(ci$logRr)[1], 4),
-      calibrated_hr     = round(exp(as.numeric(ci$logRr)[1]), 4),
-      cal_ci_lower      = round(exp(as.numeric(ci$logLb95Rr)[1]), 4),
-      cal_ci_upper      = round(exp(as.numeric(ci$logUb95Rr)[1]), 4),
-      calibrated_p      = round(cp, 6),
+      calibrated_log_rr = value(as.numeric(ci$logRr)[1], 4),
+      calibrated_hr     = value(exp(as.numeric(ci$logRr)[1]), 4),
+      cal_ci_lower      = value(exp(as.numeric(ci$logLb95Rr)[1]), 4),
+      cal_ci_upper      = value(exp(as.numeric(ci$logUb95Rr)[1]), 4),
+      calibrated_p      = value(cp, 6),
       calibrated        = TRUE
     )
   }

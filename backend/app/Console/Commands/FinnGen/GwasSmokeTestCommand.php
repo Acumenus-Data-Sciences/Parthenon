@@ -8,6 +8,7 @@ use App\Models\App\FinnGen\GwasCovariateSet;
 use App\Models\App\FinnGen\Run;
 use App\Models\App\FinnGen\SourceVariantIndex;
 use App\Models\User;
+use App\Services\Cohort\CohortWriteReservation;
 use App\Services\FinnGen\Exceptions\SourceNotPreparedException;
 use App\Services\FinnGen\Exceptions\Step1ArtifactMissingException;
 use App\Services\FinnGen\GwasRunService;
@@ -430,7 +431,7 @@ final class GwasSmokeTestCommand extends Command
 
         // Halve the cohort by subject_id. Idempotent: if cohort already has
         // controls, we return early above. DELETE uses parameterized bindings.
-        $deleted = DB::delete(
+        $deleted = CohortWriteReservation::guard(null, [$cohortId], fn () => DB::delete(
             sprintf(
                 'DELETE FROM %s.cohort WHERE cohort_definition_id = ? '.
                 'AND subject_id > (SELECT COALESCE(MAX(person_id),0)/2 FROM %s.person)',
@@ -438,7 +439,7 @@ final class GwasSmokeTestCommand extends Command
                 $cdmSchema
             ),
             [$cohortId]
-        );
+        ));
 
         $post = $this->countCaseControl($cdmSchema, $cohortSchema, $cohortId);
         $this->info(sprintf(

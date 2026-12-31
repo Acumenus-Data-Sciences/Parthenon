@@ -7,6 +7,7 @@ use App\Contracts\DqdCheckInterface;
 use App\Enums\DaimonType;
 use App\Models\App\DqdResult;
 use App\Models\App\Source;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -23,12 +24,12 @@ class DqdEngineService
      *
      * @return array{runId: string, completed: int, failed: int, results: array<int, array<string, mixed>>}
      */
-    public function runAll(Source $source, ?string $runId = null): array
+    public function runAll(Source $source, ?string $runId = null, ?int $releaseId = null): array
     {
         $runId ??= (string) Str::uuid();
         $checks = $this->registry->all();
 
-        return $this->executeChecks($source, $checks, $runId);
+        return $this->executeChecks($source, $checks, $runId, $releaseId);
     }
 
     /**
@@ -168,10 +169,13 @@ class DqdEngineService
      * @param  array<string, DqdCheckInterface>  $checks
      * @return array{runId: string, completed: int, failed: int, results: array<int, array<string, mixed>>}
      */
-    private function executeChecks(Source $source, array $checks, string $runId): array
+    private function executeChecks(Source $source, array $checks, string $runId, ?int $releaseId = null): array
     {
+        if ($releaseId !== null && trim((string) $source->source_connection) === '') {
+            throw new \RuntimeException('Reserved DQD checks require an explicit source connection.');
+        }
         $cdmSchema = $source->getTableQualifier(DaimonType::CDM) ?? 'omop';
-        $vocabSchema = $source->getTableQualifier(DaimonType::Vocabulary) ?? 'omop';
+        $vocabSchema = $source->getTableQualifier(DaimonType::Vocabulary) ?? ($releaseId === null ? 'omop' : $cdmSchema);
 
         $completed = 0;
         $failed = 0;
@@ -184,7 +188,7 @@ class DqdEngineService
         ]);
 
         foreach ($checks as $check) {
-            $result = $this->executeSingleCheck($source, $check, $cdmSchema, $vocabSchema, $runId);
+            $result = $this->executeSingleCheck($source, $check, $cdmSchema, $vocabSchema, $runId, $releaseId);
             $results[] = $result;
 
             if ($result['status'] === 'completed') {
@@ -213,19 +217,32 @@ class DqdEngineService
         string $cdmSchema,
         string $vocabSchema,
         string $runId,
+        ?int $releaseId,
     ): array {
         $startTime = microtime(true);
 
         try {
+            // A reserved check must use the pinned source, even in a worker
+            // whose request context belongs to another source.
+            $connection = $releaseId === null ? $this->cdm() : DB::connection($source->source_connection);
             // Run total count query
             $totalSql = $check->sqlTotal($cdmSchema, $vocabSchema);
-            $totalResult = $this->cdm()->select($totalSql);
+            $totalResult = $connection->select($totalSql);
             $totalRows = (int) ($totalResult[0]->count ?? 0);
 
             // Run violation count query
             $violatedSql = $check->sqlViolated($cdmSchema, $vocabSchema);
-            $violatedResult = $this->cdm()->select($violatedSql);
+            $violatedResult = $connection->select($violatedSql);
             $violatedRows = (int) ($violatedResult[0]->count ?? 0);
+            if ($releaseId !== null) {
+                foreach ([$totalResult, $violatedResult] as $counts) {
+                    $n = $counts[0]->count ?? null;
+                    if (count($counts) !== 1 || (! is_int($n) && ! is_string($n))
+                        || filter_var($n, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
+                        throw new \RuntimeException('A study DQD query must return one nonnegative count.');
+                    }
+                }
+            }
 
             // Compute violation percentage
             $violationPct = $totalRows > 0 ? ($violatedRows / $totalRows) * 100 : 0.0;
@@ -236,6 +253,7 @@ class DqdEngineService
             // Store result — use bigint-safe casting via string for large row counts
             DqdResult::create([
                 'source_id' => $source->id,
+                'release_id' => $releaseId,
                 'run_id' => $runId,
                 'check_id' => $check->checkId(),
                 'category' => $check->category(),
@@ -268,6 +286,7 @@ class DqdEngineService
 
             DqdResult::create([
                 'source_id' => $source->id,
+                'release_id' => $releaseId,
                 'run_id' => $runId,
                 'check_id' => $check->checkId(),
                 'category' => $check->category(),

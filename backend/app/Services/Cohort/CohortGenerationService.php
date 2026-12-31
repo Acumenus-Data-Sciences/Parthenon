@@ -4,9 +4,13 @@ namespace App\Services\Cohort;
 
 use App\Enums\DaimonType;
 use App\Enums\ExecutionStatus;
+use App\Enums\GateStage;
 use App\Models\App\CohortDefinition;
 use App\Models\App\CohortGeneration;
 use App\Models\App\Source;
+use App\Models\App\StudyRunItem;
+use App\Services\Studies\Runs\RunEvidenceMismatch;
+use App\Support\Hashing\DefinitionHasher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -27,14 +31,8 @@ class CohortGenerationService
      */
     public function generate(CohortDefinition $cohortDef, Source $source): CohortGeneration
     {
-        $generation = DB::transaction(function () use ($cohortDef, $source) {
-            $existing = CohortGeneration::where('cohort_definition_id', $cohortDef->id)
-                ->where('source_id', $source->id)
-                ->where('status', ExecutionStatus::Queued)
-                ->where('created_at', '>=', now()->subMinutes(15))
-                ->orderByDesc('id')
-                ->lockForUpdate()
-                ->first();
+        $generation = CohortWriteReservation::guard($source->id, [$cohortDef->id], function () use ($cohortDef, $source) {
+            $existing = CohortWriteReservation::queued($source->id, $cohortDef->id);
 
             if ($existing !== null) {
                 $existing->update([
@@ -53,18 +51,53 @@ class CohortGenerationService
             ]);
         });
 
+        return CohortWriteReservation::whileWriting($generation, fn () => $this->materialize($cohortDef, $source, $generation));
+    }
+
+    public function compile(CohortDefinition $cohortDef, Source $source): string
+    {
+        $cdm = $source->getTableQualifier(DaimonType::CDM);
+        $results = $source->getTableQualifier(DaimonType::Results);
+        if (! $cdm || ! $results) {
+            throw new \RuntimeException('Source is missing required CDM or Results schema configuration.');
+        }
+
+        $expression = $cohortDef->getAttribute('expression_json');
+        if (! is_array($expression)) {
+            throw new \RuntimeException('A cohort expression is required.');
+        }
+
+        return $this->compiler->compile(
+            $expression, $cdm, $source->getTableQualifier(DaimonType::Vocabulary) ?? $cdm,
+            $results, $cohortDef->id, $source->source_dialect ?? 'postgresql',
+        );
+    }
+
+    /** Claim only the reserved pending row. Never search the legacy queue. */
+    public function generateReserved(CohortDefinition $cohortDef, Source $source, int $generationId, string $sqlDigest): CohortGeneration
+    {
+        $expression = $cohortDef->getAttribute('expression_json');
+        RunEvidenceMismatch::check(is_array($expression), 'cohort expression');
+        $claimed = CohortGeneration::query()->whereKey($generationId)
+            ->whereIn('id', StudyRunItem::query()->select('cohort_generation_id')
+                ->where('stage', GateStage::CohortDiagnostics->value)->where('state', 'running')
+                ->where('source_id', $source->id)->where('item_key', 'cohort:'.$cohortDef->id)
+                ->where('expected_input_json->sql_digest', $sqlDigest)
+                ->whereHas('run', fn ($run) => $run->where('state', 'executing')
+                    ->where('stage', GateStage::CohortDiagnostics->value)->whereNull('finished_at')))
+            ->where('source_id', $source->id)->where('cohort_definition_id', $cohortDef->id)
+            ->where('expression_sha256', app(DefinitionHasher::class)->hashExpression($expression))
+            ->where('status', ExecutionStatus::Pending)
+            ->update(['status' => ExecutionStatus::Running, 'started_at' => now()]);
+        RunEvidenceMismatch::check($claimed === 1, 'cohort generation reservation');
+
+        return $this->materialize($cohortDef, $source, CohortGeneration::findOrFail($generationId), $sqlDigest);
+    }
+
+    private function materialize(CohortDefinition $cohortDef, Source $source, CohortGeneration $generation, ?string $sqlDigest = null): CohortGeneration
+    {
         try {
-            $cdmSchema = $source->getTableQualifier(DaimonType::CDM);
-            $vocabSchema = $source->getTableQualifier(DaimonType::Vocabulary) ?? $cdmSchema;
             $resultsSchema = $source->getTableQualifier(DaimonType::Results);
-
-            if ($cdmSchema === null || $resultsSchema === null) {
-                throw new \RuntimeException(
-                    'Source is missing required CDM or Results schema configuration.'
-                );
-            }
-
-            $dialect = $source->source_dialect ?? 'postgresql';
 
             Log::info('Cohort generation started', [
                 'cohort_definition_id' => $cohortDef->id,
@@ -72,14 +105,11 @@ class CohortGenerationService
                 'generation_id' => $generation->id,
             ]);
 
-            $sql = $this->compiler->compile(
-                expression: $cohortDef->expression_json,
-                cdmSchema: $cdmSchema,
-                vocabSchema: $vocabSchema,
-                resultsSchema: $resultsSchema,
-                cohortDefinitionId: $cohortDef->id,
-                dialect: $dialect,
-            );
+            $sql = $this->compile($cohortDef, $source);
+            if ($sqlDigest !== null) {
+                RunEvidenceMismatch::check(hash('sha256', $sql) === $sqlDigest, 'compiled cohort SQL');
+                $generation->compiled_sql = $sql;
+            }
 
             // Execute the compiled SQL on the source connection with analytical tuning
             $connectionName = $source->source_connection ?? 'omop';
@@ -125,7 +155,7 @@ class CohortGenerationService
             ]);
         }
 
-        return $generation->fresh();
+        return $generation->refresh();
     }
 
     /**

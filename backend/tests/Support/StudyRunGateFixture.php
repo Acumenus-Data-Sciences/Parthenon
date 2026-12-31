@@ -51,7 +51,7 @@ final class StudyRunGateFixture
 
     public array $sources = [];
 
-    public function __construct(TestCase $test, array $limits = [], int $siteCount = 0)
+    public function __construct(TestCase $test, array $limits = [], int $siteCount = 0, ?\Closure $configure = null)
     {
         config(['studies.gating_enabled' => true]);
         Storage::fake('local');
@@ -95,6 +95,9 @@ final class StudyRunGateFixture
             ],
         ]);
         $this->link = StudyAnalysis::create($study + ['analysis_type' => EstimationAnalysis::class, 'analysis_id' => $analysis->id]);
+        if ($configure !== null) {
+            $limits += $configure($this, $analysis);
+        }
         $url = "/api/v1/studies/{$this->study->slug}/design-sessions";
         $session = $test->postJson($url)->assertCreated()->json('data.id');
         $version = $test->postJson("$url/$session/import-existing")->assertCreated()->json('data.id');

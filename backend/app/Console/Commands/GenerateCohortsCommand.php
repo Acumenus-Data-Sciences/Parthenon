@@ -3,11 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Enums\DaimonType;
-use App\Enums\ExecutionStatus;
 use App\Models\App\CohortDefinition;
 use App\Models\App\CohortGeneration;
 use App\Models\App\Source;
 use App\Models\User;
+use App\Services\Cohort\CohortWriteReservation;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -109,7 +109,8 @@ class GenerateCohortsCommand extends Command
 
         if ($this->option('fresh')) {
             $this->warn('Clearing existing cohort rows...');
-            DB::connection($connectionName)->statement("DELETE FROM {$resultsSchema}.cohort");
+            CohortWriteReservation::guard($source->id, [], fn () => DB::connection($connectionName)
+                ->statement("DELETE FROM {$resultsSchema}.cohort"), reserve: true);
         }
 
         $user = User::first();
@@ -118,10 +119,9 @@ class GenerateCohortsCommand extends Command
         foreach ($this->cohortSpecs as $spec) {
             $this->info("Generating cohort: {$spec['name']}...");
 
-            // Create or find the cohort definition in the app DB
-            $cohortDef = CohortDefinition::firstOrCreate(
-                ['name' => $spec['name']],
-                [
+            [$cohortDef, $count] = CohortWriteReservation::replaceMembership(
+                $source->id, $connectionName,
+                fn () => CohortDefinition::firstOrCreate(['name' => $spec['name']], [
                     'description' => $spec['description'],
                     'expression_json' => [
                         'type' => 'sql_direct',
@@ -129,43 +129,24 @@ class GenerateCohortsCommand extends Command
                         'domain' => $spec['type'],
                     ],
                     'author_id' => $user?->id ?? 1,
-                ],
+                ]),
+                function (int $id) use ($connectionName, $resultsSchema, $cdmSchema, $vocabSchema, $spec): int {
+                    DB::connection($connectionName)->statement(
+                        "DELETE FROM {$resultsSchema}.cohort WHERE cohort_definition_id = ?", [$id],
+                    );
+
+                    return match ($spec['type']) {
+                        'condition' => $this->generateConditionCohort(
+                            $connectionName, $cdmSchema, $resultsSchema, $id, $spec['concept_ids'],
+                        ),
+                        'drug' => $this->generateDrugCohort(
+                            $connectionName, $cdmSchema, $vocabSchema, $resultsSchema, $id, $spec['concept_ids'],
+                        ),
+                        default => 0,
+                    };
+                },
             );
-
-            $cohortDefId = $cohortDef->id;
-
-            // Clear existing rows for this cohort
-            DB::connection($connectionName)->statement(
-                "DELETE FROM {$resultsSchema}.cohort WHERE cohort_definition_id = ?",
-                [$cohortDefId],
-            );
-
-            // Generate cohort rows
-            $count = match ($spec['type']) {
-                'condition' => $this->generateConditionCohort(
-                    $connectionName, $cdmSchema, $resultsSchema, $cohortDefId, $spec['concept_ids'],
-                ),
-                'drug' => $this->generateDrugCohort(
-                    $connectionName, $cdmSchema, $vocabSchema, $resultsSchema, $cohortDefId, $spec['concept_ids'],
-                ),
-                default => 0,
-            };
-
-            // Record generation
-            CohortGeneration::updateOrCreate(
-                [
-                    'cohort_definition_id' => $cohortDefId,
-                    'source_id' => $source->id,
-                ],
-                [
-                    'status' => ExecutionStatus::Completed,
-                    'started_at' => now(),
-                    'completed_at' => now(),
-                    'person_count' => $count,
-                ],
-            );
-
-            $this->info("  → {$count} subjects generated (cohort_definition_id={$cohortDefId})");
+            $this->info("  → {$count} subjects generated (cohort_definition_id={$cohortDef->id})");
             $totalGenerated += $count;
         }
 
@@ -178,6 +159,7 @@ class GenerateCohortsCommand extends Command
             $gen = CohortGeneration::where('cohort_definition_id', $cd->id)
                 ->where('source_id', $source->id)
                 ->latest()
+                ->orderByDesc('id')
                 ->first();
             $rows[] = [$cd->id, $cd->name, $gen?->person_count ?? 'N/A', $gen?->status?->value ?? 'N/A'];
         }

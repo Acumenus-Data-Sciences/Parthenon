@@ -16,6 +16,7 @@ use App\Services\Analysis\CohortDiagnosticsService;
 use App\Services\Analysis\CohortOverlapService;
 use App\Services\Cohort\CohortGenerationService;
 use App\Services\Cohort\CohortSqlCompiler;
+use App\Services\Cohort\CohortWriteReservation;
 use App\Services\Cohort\Schema\CohortExpressionSchema;
 use App\Services\Solr\CohortSearchService;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * @group Cohort Definitions
@@ -88,12 +90,12 @@ class CohortDefinitionController extends Controller
                         ->map(function (CohortDefinition $def) {
                             $latestGeneration = $def->generations()
                                 ->where('status', 'completed')
-                                ->orderByDesc('completed_at')
+                                ->orderByDesc('completed_at')->orderByDesc('id')
                                 ->first(['id', 'status', 'person_count', 'completed_at', 'source_id']);
 
                             if (! $latestGeneration) {
                                 $latestGeneration = $def->generations()
-                                    ->orderByDesc('created_at')
+                                    ->orderByDesc('created_at')->orderByDesc('id')
                                     ->first(['id', 'status', 'person_count', 'completed_at', 'source_id']);
                             }
                             $def->setAttribute('latest_generation', $latestGeneration);
@@ -101,7 +103,7 @@ class CohortDefinitionController extends Controller
                             $generationSources = $def->generations()
                                 ->where('status', 'completed')
                                 ->with('source:id,source_name,source_key')
-                                ->orderByDesc('completed_at')
+                                ->orderByDesc('completed_at')->orderByDesc('id')
                                 ->get(['id', 'source_id', 'person_count', 'completed_at'])
                                 ->unique('source_id')
                                 ->map(fn (CohortGeneration $gen) => [
@@ -180,12 +182,12 @@ class CohortDefinitionController extends Controller
                 $allCohorts->transform(function (CohortDefinition $def) {
                     $latestGeneration = $def->generations()
                         ->where('status', 'completed')
-                        ->orderByDesc('completed_at')
+                        ->orderByDesc('completed_at')->orderByDesc('id')
                         ->first(['id', 'status', 'person_count', 'completed_at', 'source_id']);
 
                     if (! $latestGeneration) {
                         $latestGeneration = $def->generations()
-                            ->orderByDesc('created_at')
+                            ->orderByDesc('created_at')->orderByDesc('id')
                             ->first(['id', 'status', 'person_count', 'completed_at', 'source_id']);
                     }
 
@@ -194,7 +196,7 @@ class CohortDefinitionController extends Controller
                     $generationSources = $def->generations()
                         ->where('status', 'completed')
                         ->with('source:id,source_name,source_key')
-                        ->orderByDesc('completed_at')
+                        ->orderByDesc('completed_at')->orderByDesc('id')
                         ->get(['id', 'source_id', 'person_count', 'completed_at'])
                         ->unique('source_id')
                         ->map(fn (CohortGeneration $gen) => [
@@ -241,12 +243,12 @@ class CohortDefinitionController extends Controller
                 // Prefer the latest completed generation; fall back to latest overall
                 $latestGeneration = $def->generations()
                     ->where('status', 'completed')
-                    ->orderByDesc('completed_at')
+                    ->orderByDesc('completed_at')->orderByDesc('id')
                     ->first(['id', 'status', 'person_count', 'completed_at', 'source_id']);
 
                 if (! $latestGeneration) {
                     $latestGeneration = $def->generations()
-                        ->orderByDesc('created_at')
+                        ->orderByDesc('created_at')->orderByDesc('id')
                         ->first(['id', 'status', 'person_count', 'completed_at', 'source_id']);
                 }
 
@@ -256,7 +258,7 @@ class CohortDefinitionController extends Controller
                 $generationSources = $def->generations()
                     ->where('status', 'completed')
                     ->with('source:id,source_name,source_key')
-                    ->orderByDesc('completed_at')
+                    ->orderByDesc('completed_at')->orderByDesc('id')
                     ->get(['id', 'source_id', 'person_count', 'completed_at'])
                     ->unique('source_id')
                     ->map(fn (CohortGeneration $gen) => [
@@ -344,14 +346,14 @@ class CohortDefinitionController extends Controller
             $cohortDefinition->load([
                 'author:id,name,email',
                 'supersededByCohort:id,name',
-                'generations' => fn ($q) => $q->orderByDesc('created_at')->limit(10),
+                'generations' => fn ($q) => $q->orderByDesc('created_at')->orderByDesc('id')->limit(10),
                 'generations.source:id,source_name,source_key',
             ]);
 
             // Prefer latest completed generation; fall back to latest overall
             $latestGeneration = $cohortDefinition->generations
                 ->where('status', 'completed')
-                ->sortByDesc('completed_at')
+                ->sortBy([['completed_at', 'desc'], ['id', 'desc']])
                 ->first();
 
             if (! $latestGeneration) {
@@ -362,7 +364,7 @@ class CohortDefinitionController extends Controller
             // Latest completed generation per source (deduplicated)
             $generationSources = $cohortDefinition->generations
                 ->where('status', 'completed')
-                ->sortByDesc('completed_at')
+                ->sortBy([['completed_at', 'desc'], ['id', 'desc']])
                 ->unique('source_id')
                 ->map(fn (CohortGeneration $gen) => [
                     'source_id' => $gen->source_id,
@@ -456,21 +458,26 @@ class CohortDefinitionController extends Controller
         try {
             $source = Source::with('daimons')->findOrFail($validated['source_id']);
 
-            // Create the generation record in Queued status
-            $generation = CohortGeneration::create([
-                'cohort_definition_id' => $cohortDefinition->id,
-                'source_id' => $source->id,
-                'status' => ExecutionStatus::Queued,
-                'started_at' => now(),
-            ]);
+            // Duplicate clicks must refer to the same queued attempt as the unique job.
+            $generation = CohortWriteReservation::guard($source->id, [$cohortDefinition->id],
+                fn () => CohortWriteReservation::queued($source->id, $cohortDefinition->id)
+                    ?? CohortGeneration::create([
+                        'cohort_definition_id' => $cohortDefinition->id,
+                        'source_id' => $source->id,
+                        'status' => ExecutionStatus::Queued,
+                        'started_at' => now(),
+                    ]));
 
-            // Dispatch the job
-            GenerateCohortJob::dispatch($cohortDefinition, $source);
+            if ($generation->wasRecentlyCreated) {
+                GenerateCohortJob::dispatch($cohortDefinition, $source);
+            }
 
             return response()->json([
                 'data' => $generation,
                 'message' => 'Cohort generation queued.',
             ], 202);
+        } catch (ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
         } catch (\Throwable $e) {
             return $this->errorResponse('Failed to queue cohort generation', $e);
         }
@@ -486,7 +493,7 @@ class CohortDefinitionController extends Controller
         try {
             $generations = $cohortDefinition->generations()
                 ->with('source:id,source_name,source_key')
-                ->orderByDesc('created_at')
+                ->orderByDesc('created_at')->orderByDesc('id')
                 ->paginate(20);
 
             return response()->json($generations);

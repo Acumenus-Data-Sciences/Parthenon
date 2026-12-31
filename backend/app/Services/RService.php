@@ -37,6 +37,10 @@ class RService
         $response = Http::timeout($this->timeout)
             ->post("{$this->baseUrl}/analysis/estimation/run", $spec);
 
+        if (isset($spec['study_run']) && ! $response->successful()) {
+            throw new \RuntimeException('The reserved estimation request did not complete successfully.');
+        }
+
         return $response->json() ?? [
             'status' => 'error',
             'message' => 'Darkstar returned a non-JSON or empty response for estimation (HTTP '.$response->status().'). Check the Darkstar/R sidecar logs and HADES CohortMethod availability.',

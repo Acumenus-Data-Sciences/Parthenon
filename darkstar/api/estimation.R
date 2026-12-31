@@ -40,6 +40,14 @@ function(body, response) {
 
   # Wrap the entire pipeline in safe_execute for clean error handling
   safe_execute(response, logger, {
+    # Both study-run entry points use one pipeline. Keep the existing response
+    # and display precision for requests outside a locked study.
+    if (!is.null(spec$study_run)) {
+      source("/app/api/estimation_worker.R", local = TRUE)
+      response$set_formatter("application/json" = plumber2::format_unboxed(digits = NA, null = "null"),
+                             default = "application/json")
+      return(run_estimation_pipeline(spec, create_hades_connection(spec$source), logger))
+    }
 
     # ── Step 1: Establish database connection ──────────────────
     logger$info("Connecting to CDM database")
