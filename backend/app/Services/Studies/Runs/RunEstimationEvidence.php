@@ -15,6 +15,27 @@ final readonly class RunEstimationEvidence
 {
     public function __construct(private DefinitionHasher $hash) {}
 
+    /**
+     * @param  array<string, mixed>  $design
+     * @return 'matching'|'stratification'
+     */
+    public static function requireAdjustment(array $design): string
+    {
+        $ps = $design['propensityScore'] ?? [];
+        // The designer omits the method for default matching. A supplied
+        // null or non-string must never select that default.
+        $method = is_array($ps) && array_key_exists('method', $ps) ? $ps['method'] : 'matching';
+        $method = is_string($method) ? strtolower($method) : '';
+        if ($method === 'iptw') {
+            throw new RunEvidenceMismatch('IPTW is not implemented for study runs.');
+        }
+        if (($ps['enabled'] ?? null) !== true || ! in_array($method, ['matching', 'stratification'], true)) {
+            throw new RunEvidenceMismatch('Study runs require propensity-score matching or stratification.');
+        }
+
+        return $method;
+    }
+
     public function execution(StudyRunItem $item, ExecutionStatus $status): AnalysisExecution
     {
         $query = $item->analysisExecution();
@@ -55,6 +76,7 @@ final readonly class RunEstimationEvidence
         RunEvidenceMismatch::check(($result['status'] ?? null) === 'completed' && ! isset($result['error'])
             && ($result['execution_ref'] ?? null) === $item->input_digest, 'estimation response');
         $analysis = $item->expected_input_json['analysis'];
+        self::requireAdjustment($analysis['design_json']);
         $outcomes = $analysis['outcome_cohort_ids'];
         $this->exactRows($result['estimates'] ?? null, $outcomes);
         $rows = $this->exactRows($result['outcome_diagnostics'] ?? null, $outcomes);
@@ -105,6 +127,37 @@ final readonly class RunEstimationEvidence
     }
 
     /**
+     * Rebuild the effective control design from the reserved contrast. Older
+     * workers can return a valid execution reference but fit unadjusted controls.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function controlDesign(StudyRunItem $item, mixed $observed): ?array
+    {
+        $design = $item->expected_input_json['analysis']['design_json'];
+        $ps = $design['propensityScore'] ?? [];
+        $method = self::requireAdjustment($design);
+        $model = $design['model']['type'] ?? 'cox';
+        if (! is_array($observed) || ! is_string($model)) {
+            return null;
+        }
+        $parameters = match ($method) {
+            'matching' => ['caliper' => $ps['matching']['caliper'] ?? .2, 'maxRatio' => $ps['matching']['ratio'] ?? 1],
+            'stratification' => ['numberOfStrata' => $ps['stratification']['num_strata']
+                ?? $ps['stratification']['numStrata'] ?? $ps['stratification']['strata'] ?? 5],
+        };
+        $controls = $design['negativeControlOutcomes'] ?? [];
+        sort($controls, SORT_NUMERIC);
+        $expected = [
+            'model_type' => strtolower($model), 'ps_method' => $method, 'ps_parameters' => $parameters,
+            'stratified' => true, 'adjusted_control_ids' => $controls,
+        ];
+
+        return $this->hash->hashExpression($observed) === $this->hash->hashExpression($expected)
+            ? $expected : null;
+    }
+
+    /**
      * Keep only typed calibration inputs in protected item storage. A broken
      * calibration cannot erase valid S5 diagnostics, but must block S6.
      *
@@ -122,6 +175,11 @@ final readonly class RunEstimationEvidence
         $retained = array_intersect_key($artifact, array_flip([
             'execution_ref', 'status', 'min_negative_controls', 'informative_negative_controls',
         ]));
+        $controlDesign = $this->controlDesign($item, $artifact['control_design'] ?? null);
+        if ($controlDesign === null) {
+            return null;
+        }
+        $retained['control_design'] = $controlDesign;
         $retained['calibrated_estimates'] = [];
         foreach ($artifact['calibrated_estimates'] as $estimate) {
             if (! is_array($estimate) || isset($estimate['error']) || ($estimate['calibrated'] ?? null) !== true
@@ -153,6 +211,7 @@ final readonly class RunEstimationEvidence
         $minimum = $item->expected_input_json['min_informative_negative_controls'];
         $count = $report['informative_negative_controls'];
         RunEvidenceMismatch::check(is_array($artifact) && ($artifact['execution_ref'] ?? null) === $item->input_digest
+            && $this->controlDesign($item, $artifact['control_design'] ?? null) !== null
             && ($artifact['min_negative_controls'] ?? null) === $minimum
             && ($artifact['informative_negative_controls'] ?? null) === $count
             && ! isset($artifact['error']), 'calibration for this contrast');

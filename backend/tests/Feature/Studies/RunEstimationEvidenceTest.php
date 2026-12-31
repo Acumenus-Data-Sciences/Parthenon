@@ -134,6 +134,7 @@ it('rejects incomplete or misattributed execution responses before writing scien
             'invalid SMD' => $result['outcome_diagnostics'][0]['max_smd_after'] = -.01,
             'missing AUC' => $result['outcome_diagnostics'][0]['ps_auc'] = null,
             'wrong control' => $result['negative_controls'][1]['outcome_id'] = 999999,
+            'missing control' => array_pop($result['negative_controls']),
             'duplicate control' => $result['negative_controls'][1] = $result['negative_controls'][0],
         };
 
@@ -145,7 +146,7 @@ it('rejects incomplete or misattributed execution responses before writing scien
         ->and($run->gates()->where('stage', GateStage::StudyDiagnostics)->count())->toBe(0)
         ->and($run->results()->count())->toBe(0)
         ->and($run->items()->whereNotNull('analysis_execution_id')->sole()->analysisExecution->status)->toBe(ExecutionStatus::Failed);
-})->with(['error', 'wrong reference', 'wrong outcome', 'duplicate outcome', 'missing diagnostic', 'invalid SMD', 'missing AUC', 'wrong control', 'duplicate control']);
+})->with(['error', 'wrong reference', 'wrong outcome', 'duplicate outcome', 'missing diagnostic', 'invalid SMD', 'missing AUC', 'wrong control', 'missing control', 'duplicate control']);
 
 it('blocks the whole S6 family if a cleared secondary lacks exact calibration', function (string $defect) {
     $f = new LocalStudyRunFixture($this, multiple: true);
@@ -161,6 +162,12 @@ it('blocks the whole S6 family if a cleared secondary lacks exact calibration', 
             'missing' => $artifact = null,
             'borrowed' => $artifact = $first,
             'wrong minimum' => $artifact['min_negative_controls'] = 5,
+            'missing control design' => $artifact['control_design'] = null,
+            'unadjusted controls' => $artifact['control_design']['ps_method'] = 'none',
+            'different conditioning' => $artifact['control_design']['stratified'] = false,
+            'different model' => $artifact['control_design']['model_type'] = 'poisson',
+            'different caliper' => $artifact['control_design']['ps_parameters']['caliper'] = .25,
+            'missing adjusted control' => array_pop($artifact['control_design']['adjusted_control_ids']),
             'calibration error' => $artifact['error'] = 'synthetic failure',
             'per-outcome error' => $artifact['calibrated_estimates'][0]['error'] = 'synthetic failure',
             'not informative' => $result['negative_controls'][0]['se_log_rr'] = 0,
@@ -181,7 +188,12 @@ it('blocks the whole S6 family if a cleared secondary lacks exact calibration', 
         ->and($run->stage)->toBe(GateStage::EstimationCalibration->value)
         ->and($run->gates()->where('stage', GateStage::EstimationCalibration)->count())->toBe(0)
         ->and($run->results()->whereNotNull('outcome_key')->count())->toBe(0);
-})->with(['missing', 'borrowed', 'wrong minimum', 'calibration error', 'per-outcome error', 'not informative', 'repeated', 'unplanned', 'missing outcome', 'uncalibrated', 'interval', 'null p', 'p out of range']);
+})->with([
+    'missing', 'borrowed', 'wrong minimum', 'calibration error', 'per-outcome error', 'not informative',
+    'repeated', 'unplanned', 'missing outcome', 'uncalibrated', 'interval', 'null p', 'p out of range',
+    'missing control design', 'unadjusted controls', 'different conditioning', 'different model',
+    'different caliper', 'missing adjusted control',
+]);
 
 it('keeps only the calibration inputs needed for the locked family', function () {
     $f = new LocalStudyRunFixture($this);
@@ -195,6 +207,8 @@ it('keeps only the calibration inputs needed for the locked family', function ()
     $item = $run->items()->whereNotNull('analysis_execution_id')->sole();
     $artifact = $item->result_manifest_json['calibration_artifact'];
     expect($artifact)->not->toHaveKey('logs')
+        ->and($artifact['control_design']['stratified'])->toBeTrue()
+        ->and($artifact['control_design']['adjusted_control_ids'])->toHaveCount(2)
         ->and($artifact['calibrated_estimates'][0])->not->toHaveKeys(['raw_p', 'calibrated_adjusted_p'])
         ->and($item->analysisExecution->result_json)->not->toHaveKey('calibration')
         ->and($run->results()->where('is_primary', true)->sole()->summary_data)->not->toHaveKey('calibrated_adjusted_p');
@@ -294,3 +308,45 @@ it('keeps an ambiguous HTTP failure separate from a scientific halt even if the 
         ->and($run->evidence_snapshot_json['state'])->toBe('interrupted')
         ->and($f->requests)->toHaveCount(1);
 });
+
+it('refuses unsupported adjustment before creating any run or dispatching a writer', function (array $ps, string $reason) {
+    $f = new LocalStudyRunFixture($this, propensityScore: $ps);
+    expect(fn () => $f->start())->toThrow(RunEvidenceMismatch::class, $reason)
+        ->and($f->design->study->runs()->count())->toBe(0)
+        ->and($f->requests)->toBeEmpty();
+})->with([
+    'iptw' => [['enabled' => true, 'method' => 'iptw'], 'IPTW is not implemented for study runs'],
+    'mixed-case iptw' => [['enabled' => true, 'method' => 'IpTw'], 'IPTW is not implemented for study runs'],
+    'trimming' => [['enabled' => true, 'method' => 'trimming'], 'matching or stratification'],
+    'unknown' => [['enabled' => true, 'method' => 'other'], 'matching or stratification'],
+    'null method' => [['enabled' => true, 'method' => null], 'matching or stratification'],
+    'malformed' => [['enabled' => true, 'method' => ['matching']], 'matching or stratification'],
+    'disabled' => [['enabled' => false, 'method' => 'matching'], 'matching or stratification'],
+]);
+
+it('accepts the exact locked adjustment parameters for every control', function (array $ps, array $parameters) {
+    $f = new LocalStudyRunFixture($this, propensityScore: $ps);
+    $f->change = function ($result) use ($ps, $parameters) {
+        $result['calibration']['control_design']['ps_method'] = $ps['method'] ?? 'matching';
+        $result['calibration']['control_design']['ps_parameters'] = $parameters;
+
+        return $result;
+    };
+    $run = $f->through(GateStage::Publication);
+    $item = $run->items()->whereNotNull('analysis_execution_id')->sole();
+    expect($item->result_manifest_json['calibration_artifact']['control_design']['ps_parameters'])->toEqual($parameters)
+        ->and($run->results()->where('is_primary', true)->count())->toBe(1);
+})->with([
+    'designer default' => [
+        ['enabled' => true, 'matching' => ['ratio' => 1, 'caliper' => .2]],
+        ['caliper' => .2, 'maxRatio' => 1],
+    ],
+    'ratio and caliper' => [
+        ['enabled' => true, 'method' => 'matching', 'matching' => ['ratio' => 2, 'caliper' => .17]],
+        ['caliper' => .17, 'maxRatio' => 2],
+    ],
+    'stratification' => [
+        ['enabled' => true, 'method' => 'stratification', 'stratification' => ['strata' => 7]],
+        ['numberOfStrata' => 7],
+    ],
+]);

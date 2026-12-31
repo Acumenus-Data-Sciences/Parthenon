@@ -45,6 +45,9 @@ final readonly class LocalStudyRunManifest
     {
         $contract = $this->contracts->requireForRun($study, $version);
         RunEvidenceMismatch::check($contract['site_mode'] === 'single_source', 'single-source design');
+        foreach ($contract['bindings']['analyses'] as $analysis) {
+            RunEstimationEvidence::requireAdjustment($analysis['design_json']);
+        }
         $links = $study->analyses()->orderBy('id')->pluck('id')->all();
         RunEvidenceMismatch::check($links !== [] && $links === array_column($contract['bindings']['analyses'], 'study_analysis_id'),
             'every study analysis must be a locked estimation contrast');

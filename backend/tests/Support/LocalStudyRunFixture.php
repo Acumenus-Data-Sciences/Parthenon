@@ -46,7 +46,7 @@ final class LocalStudyRunFixture
 
     public int $httpStatus = 200;
 
-    public function __construct(TestCase $test, int $controls = 2, bool $multiple = false, array $limits = [], bool $defaultMinimum = false, ?string $stratumReason = null)
+    public function __construct(TestCase $test, int $controls = 2, bool $multiple = false, array $limits = [], bool $defaultMinimum = false, ?string $stratumReason = null, ?array $propensityScore = null)
     {
         $this->tables();
         $registry = new DqdCheckRegistry;
@@ -56,7 +56,7 @@ final class LocalStudyRunFixture
         if (! $defaultMinimum) {
             $limits += ['s6' => ['min_informative_negative_controls' => 2, 'rationale' => 'Small synthetic control panel.']];
         }
-        $this->design = new StudyRunGateFixture($test, $limits, configure: function (StudyRunGateFixture $f, EstimationAnalysis $analysis) use ($controls, $multiple, $stratumReason) {
+        $this->design = new StudyRunGateFixture($test, $limits, configure: function (StudyRunGateFixture $f, EstimationAnalysis $analysis) use ($controls, $multiple, $stratumReason, $propensityScore) {
             $f->creator->givePermissionTo('studies.execute');
             $this->source = Source::findOrFail($f->sources[0]['source_id']);
             $this->source->update(['source_connection' => config('database.default')]);
@@ -92,7 +92,7 @@ final class LocalStudyRunFixture
             for ($i = 0; $i < $controls; $i++) {
                 $design['negativeControlOutcomes'][] = $make(10 + $i)->id;
             }
-            $design['propensityScore'] = ['enabled' => true, 'method' => 'matching'];
+            $design['propensityScore'] = $propensityScore ?? ['enabled' => true, 'method' => 'matching'];
             $plan = [];
             if ($multiple) {
                 $safety = $make(4);
@@ -212,6 +212,8 @@ final class LocalStudyRunFixture
         $other = ($spec['model']['timeAtRiskStart'] ?? null) === 14;
         $controls = array_map(fn ($id) => ['outcome_id' => $id, 'log_rr' => .01, 'se_log_rr' => .1],
             $spec['negative_control_outcomes']);
+        $controlIds = $spec['negative_control_outcomes'];
+        sort($controlIds);
         $sufficient = count($controls) >= $minimum;
 
         return [
@@ -223,6 +225,11 @@ final class LocalStudyRunFixture
             'negative_controls' => $controls,
             'calibration' => [
                 'execution_ref' => $reference, 'status' => $sufficient ? 'completed' : 'insufficient_controls',
+                'control_design' => [
+                    'model_type' => 'cox', 'ps_method' => 'matching',
+                    'ps_parameters' => ['caliper' => .2, 'maxRatio' => 1],
+                    'stratified' => true, 'adjusted_control_ids' => $controlIds,
+                ],
                 'informative_negative_controls' => count($controls), 'min_negative_controls' => $minimum,
                 'calibrated_estimates' => $sufficient ? array_reverse(array_map(fn ($id) => [
                     'outcome_id' => $id, 'calibrated' => true, 'calibrated_hr' => .8,

@@ -93,6 +93,10 @@ testthat::test_that("the study handler preserves the execution, outcome diagnost
     testthat::expect_identical(actual$execution_ref, spec$study_run$execution_ref)
     testthat::expect_identical(actual$calibration$execution_ref, actual$execution_ref)
     testthat::expect_identical(actual$calibration$status, "completed")
+    design <- actual$calibration$control_design
+    testthat::expect_identical(design$adjusted_control_ids, as.list(5:29))
+    testthat::expect_identical(design$ps_method, "matching")
+    testthat::expect_true(design$stratified)
     testthat::expect_length(actual$calibration$calibrated_estimates, 2)
     testthat::expect_length(actual$outcome_diagnostics, 2)
     testthat::expect_gt(actual$outcome_diagnostics[[2]]$max_smd_after, .10000001)
@@ -102,6 +106,7 @@ testthat::test_that("the study handler preserves the execution, outcome diagnost
     spec$study_run$min_informative_negative_controls <- 26L
     short <- request(spec)
     testthat::expect_identical(short$calibration$status, "insufficient_controls")
+    testthat::expect_identical(short$calibration$control_design, design)
     testthat::expect_equal(short$calibration$informative_negative_controls, 25)
     testthat::expect_length(short$calibration$calibrated_estimates, 0)
   }, .package = "CohortMethod",
@@ -109,7 +114,10 @@ testthat::test_that("the study handler preserves the execution, outcome diagnost
   createStudyPopulation = function(outcomeId, ...) {
     data.frame(treatment = rep(0:1, each = 10), outcomeCount = 1, oid = outcomeId)
   },
-  createPs = function(population, ...) population,
+  createPs = function(population, ...) {
+    attr(population, "metaData") <- list(psError = "OK")
+    population
+  },
   computePsAuc = function(data) .79999991,
   computeEquipoise = function(data) .300015,
   matchOnPs = function(population, ...) population,
@@ -118,6 +126,113 @@ testthat::test_that("the study handler preserves the execution, outcome diagnost
     data.frame(afterMatchingStdDiff = c(rep(.05, 55), last))
   },
   fitOutcomeModel = function(population, ...) population$oid[1],
+  computeMdrr = function(...) list(mdrr = 1.2))
+})
+
+testthat::test_that("reserved controls use the outcome adjustment and conditioning while legacy controls stay unchanged", {
+  worker <- run_estimation_pipeline
+  env <- new.env(parent = environment(worker))
+  env$connect_with_retry <- env$safe_disconnect <- env$build_covariate_settings <- function(...) NULL
+  env$extract_ps_distribution <- env$extract_km_data <- env$extract_attrition <-
+    env$extract_balance_summary <- function(...) list()
+  env$coef <- function(model) .15
+  env$confint <- function(model) c(-.05, .35)
+  environment(worker) <- env
+  seen <- new.env()
+  spec <- list(
+    source = list(), model = list(type = "cox"), negative_control_outcomes = 8:9,
+    cohorts = list(target_cohort_id = 1L, comparator_cohort_id = 2L, outcome_cohort_ids = 3L),
+    study_run = list(execution_ref = strrep("e", 64), min_informative_negative_controls = 25L)
+  )
+  # Record what actually reaches fitOutcomeModel, independently of the metadata.
+  testthat::with_mocked_bindings({
+    for (method in c("matching", "stratification")) {
+      spec$propensity_score <- list(enabled = TRUE, method = method, matching = list(ratio = 2L, caliper = .17),
+                                    stratification = list(strata = 7L), trimming = .075)
+      seen$fits <- list()
+      actual <- worker(spec, NULL, create_analysis_logger())
+      args <- switch(method, matching = list(caliper = .17, maxRatio = 2L),
+                     stratification = list(numberOfStrata = 7L))
+      testthat::expect_named(seen$fits, c("3", "8", "9"))
+      for (id in c(3L, 8L, 9L)) {
+        testthat::expect_equal(seen$fits[[as.character(id)]],
+          list(scored = id, adjustment = method, args = args, stratified = TRUE))
+      }
+      testthat::expect_equal(actual$calibration$control_design, list(
+        model_type = "cox", ps_method = method, ps_parameters = args,
+        stratified = TRUE, adjusted_control_ids = list(8L, 9L)))
+    }
+
+    seen$fits <- list()
+    spec$propensity_score$method <- "trimming"
+    testthat::expect_error(worker(spec, NULL, create_analysis_logger()), "matching or stratification")
+    spec$propensity_score$method <- "iptw"
+    testthat::expect_error(worker(spec, NULL, create_analysis_logger()), "IPTW is not implemented")
+    for (invalid in list(NULL, list("matching"), c("matching", "stratification"))) {
+      spec$propensity_score["method"] <- list(invalid)
+      testthat::expect_error(worker(spec, NULL, create_analysis_logger()), "matching or stratification")
+    }
+    testthat::expect_length(seen$fits, 0)
+
+    # CohortMethod can return treatment assignment as the score when
+    # fitting fails. Never allow a fallback score to reach a study fit.
+    spec$propensity_score$method <- "matching"
+    seen$failed_ps <- 3L
+    testthat::expect_error(worker(spec, NULL, create_analysis_logger()), "propensity-score fit")
+    seen$failed_ps <- 8L
+    partial <- worker(spec, NULL, create_analysis_logger())
+    testthat::expect_named(seen$fits, c("3", "9"))
+    testthat::expect_identical(partial$calibration$control_design$adjusted_control_ids, list(9L))
+    testthat::expect_length(partial$calibration$calibrated_estimates, 0)
+    seen$failed_ps <- NULL
+
+    spec$study_run <- NULL
+    spec$propensity_score$method <- "iptw"
+    worker(spec, NULL, create_analysis_logger())
+    testthat::expect_equal(seen$fits[["3"]], list(scored = 3L, adjustment = "trimming",
+      args = list(trimFraction = .075), stratified = FALSE))
+    spec$propensity_score$method <- "matching"
+    seen$fits <- list()
+    legacy <- worker(spec, NULL, create_analysis_logger())
+    testthat::expect_true(seen$fits[["3"]]$stratified)
+    testthat::expect_equal(seen$fits[["8"]], list(scored = NULL, adjustment = NULL, args = NULL, stratified = FALSE))
+    testthat::expect_null(legacy$calibration$control_design)
+  }, .package = "CohortMethod",
+  getDbCohortMethodData = function(...) NULL, createGetDbCohortMethodDataArgs = function(...) NULL,
+  createStudyPopulation = function(outcomeId, ...) {
+    data.frame(treatment = rep(0:1, each = 10), outcomeCount = 1, oid = outcomeId)
+  },
+  createPs = function(population, ...) {
+    attr(population, "scored") <- population$oid[1]
+    failed <- identical(population$oid[1], seen$failed_ps)
+    attr(population, "metaData") <- list(psError = if (failed) "FAILED" else "OK")
+    if (failed) population$propensityScore <- population$treatment
+    population
+  },
+  computePsAuc = function(data) .7, computeEquipoise = function(data) .5,
+  matchOnPs = function(population, matchOnPsArgs) {
+    attr(population, "adjustment") <- "matching"
+    attr(population, "args") <- list(caliper = matchOnPsArgs$caliper, maxRatio = matchOnPsArgs$maxRatio)
+    population
+  },
+  stratifyByPs = function(population, stratifyByPsArgs) {
+    attr(population, "adjustment") <- "stratification"
+    attr(population, "args") <- list(numberOfStrata = stratifyByPsArgs$numberOfStrata)
+    population
+  },
+  trimByPs = function(population, trimByPsArgs) {
+    attr(population, "adjustment") <- "trimming"
+    attr(population, "args") <- list(trimFraction = trimByPsArgs$trimFraction)
+    population
+  },
+  computeCovariateBalance = function(...) data.frame(afterMatchingStdDiff = .02),
+  fitOutcomeModel = function(population, fitOutcomeModelArgs, ...) {
+    id <- population$oid[1]
+    seen$fits[[as.character(id)]] <- list(scored = attr(population, "scored"),
+      adjustment = attr(population, "adjustment"), args = attr(population, "args"),
+      stratified = fitOutcomeModelArgs$stratified)
+    id
+  },
   computeMdrr = function(...) list(mdrr = 1.2))
 })
 
@@ -136,7 +251,9 @@ testthat::test_that("synthetic Andromeda populations yield real balance, Cox fit
     cohortStartDate = as.Date("2016-01-01"), daysFromObsStart = 500L,
     daysToCohortEnd = 365L, daysToObsEnd = 400L
   )
-  outcomes <- do.call(rbind, lapply(3:29, function(i) {
+  # Keep the original seeded panel and add five controls. The minimum is
+  # 25 informative fits. A non-converging fit cannot count toward it.
+  outcomes <- do.call(rbind, lapply(3:34, function(i) {
     rows <- which(rbinom(n, 1, .10 + .01 * x[, 3]) == 1)
     tibble::tibble(rowId = rows, outcomeId = i, daysToEvent = sample.int(350, length(rows), replace = TRUE))
   }))
@@ -152,7 +269,7 @@ testthat::test_that("synthetic Andromeda populations yield real balance, Cox fit
       startDay = -365L, endDay = -1L, isBinary = "Y", missingMeansZero = "Y"
     )
   )
-  attr(data, "metaData") <- list(targetId = 1L, comparatorId = 2L, outcomeIds = 3:29, populationSize = n)
+  attr(data, "metaData") <- list(targetId = 1L, comparatorId = 2L, outcomeIds = 3:34, populationSize = n)
   class(data) <- "CohortMethodData"
   attr(class(data), "package") <- "CohortMethod"
   withr::defer(close(data))
@@ -161,18 +278,24 @@ testthat::test_that("synthetic Andromeda populations yield real balance, Cox fit
     source = list(cdm_schema = "synthetic", results_schema = "synthetic"),
     model = list(type = "cox"), propensity_score = list(enabled = TRUE, method = "matching"),
     cohorts = list(target_cohort_id = 1L, comparator_cohort_id = 2L, outcome_cohort_ids = 3:4),
-    negative_control_outcomes = 5:29,
+    negative_control_outcomes = 5:34,
     study_run = list(execution_ref = strrep("b", 64), min_informative_negative_controls = 25L)
   )
   worker <- run_estimation_pipeline
   env <- new.env(parent = environment(worker))
   env$connect_with_retry <- env$safe_disconnect <- function(...) NULL
   environment(worker) <- env
+  nonconvergent <- 0L
   actual <- testthat::with_mocked_bindings(
-    worker(spec, NULL, create_analysis_logger()),
+    withCallingHandlers(worker(spec, NULL, create_analysis_logger()), warning = function(w) {
+      if (identical(conditionMessage(w), "BLR convergence criterion failed; coefficient may be infinite")) {
+        nonconvergent <<- nonconvergent + 1L
+        invokeRestart("muffleWarning")
+      }
+    }),
     .package = "CohortMethod",
     getDbCohortMethodData = function(outcomeIds, ...) {
-      testthat::expect_identical(outcomeIds, 3:29)
+      testthat::expect_identical(outcomeIds, 3:34)
       data
     }
   )
@@ -182,7 +305,19 @@ testthat::test_that("synthetic Andromeda populations yield real balance, Cox fit
     testthat::expect_gt(outcome$max_smd_after, 0)
   }
   testthat::expect_identical(actual$calibration$status, "completed")
-  testthat::expect_equal(actual$calibration$informative_negative_controls, 25)
+  testthat::expect_identical(actual$calibration$control_design$adjusted_control_ids, as.list(5:34))
+  testthat::expect_true(actual$calibration$control_design$stratified)
+  informative <- vapply(actual$negative_controls, function(x) {
+    is.finite(x$log_rr) && is.finite(x$se_log_rr) && x$se_log_rr > 0
+  }, logical(1))
+  testthat::expect_length(informative, 30)
+  testthat::expect_equal(sum(!informative), nonconvergent)
+  testthat::expect_equal(actual$calibration$min_negative_controls, 25)
+  testthat::expect_equal(actual$calibration$informative_negative_controls, sum(informative))
+  short <- compute_calibration(list(), actual$negative_controls[1:25], 25L, full_precision = TRUE)
+  testthat::expect_equal(short$informative_negative_controls, 24)
+  testthat::expect_identical(short$status, "insufficient_controls")
+  testthat::expect_length(short$calibrated_estimates, 0)
   testthat::expect_length(actual$calibration$calibrated_estimates, 2)
   for (estimate in actual$calibration$calibrated_estimates) {
     testthat::expect_true(estimate$calibrated && is.finite(estimate$calibrated_p))
