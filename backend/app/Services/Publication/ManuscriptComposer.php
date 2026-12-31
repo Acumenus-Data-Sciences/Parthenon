@@ -334,7 +334,7 @@ class ManuscriptComposer
             }
 
             $calibration = is_array($result['calibration'] ?? null) ? $result['calibration'] : null;
-            if ($calibration === null || ($calibration['status'] ?? null) !== 'completed') {
+            if ($calibration === null || ! $est['calibrated']) {
                 $blocks[] = $diag.' Empirical calibration was not performed (insufficient informative negative controls); '
                     .'uncalibrated estimates only: '.$this->uncalibratedTable($result);
 
@@ -577,6 +577,7 @@ class ManuscriptComposer
             /** @var EstimationAnalysis|null $analysis */
             $analysis = $studyAnalysis->analysis;
             $execution = $analysis?->executions()
+                ->whereDoesntHave('studyRunItem')
                 ->where('status', 'completed')
                 ->orderByDesc('created_at')
                 ->first();
@@ -584,12 +585,11 @@ class ManuscriptComposer
                 continue;
             }
             $result = EstimationResultNormalizer::normalize($execution->result_json);
-            $calibration = is_array($result['calibration'] ?? null) ? $result['calibration'] : null;
             $out[] = [
                 'name' => (string) $analysis?->name,
                 'result' => $result,
                 'cleared' => $this->estimationCleared($result, $study),
-                'calibrated' => $calibration !== null && ($calibration['status'] ?? null) === 'completed',
+                'calibrated' => EstimationClearance::isCalibrated($result),
             ];
         }
 

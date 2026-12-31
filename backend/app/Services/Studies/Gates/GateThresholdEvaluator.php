@@ -1,98 +1,109 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Studies\Gates;
 
 use App\Enums\GateStage;
 use App\Enums\GateStatus;
 
 /**
- * Pure, deterministic gate-threshold logic (ADR-0020 Phase 3). Given a stage's
- * computed metrics and its thresholds, returns the gate status plus the precise
- * reasons it failed. No I/O — every branch is unit-testable, and the study-114
- * failures (PS separation, too-few negative controls) are encoded directly.
+ * Pure threshold policy. Incomplete evidence can never be overridden in a run.
+ * The caller binds evidence to its source and supplies the frozen run limits.
  */
 final class GateThresholdEvaluator
 {
     /**
      * @param  array<string, mixed>  $metrics
      * @param  array<string, mixed>  $thresholds
-     * @return array{status: GateStatus, reasons: list<string>}
+     * @return array{status: GateStatus, reasons: list<string>, complete: bool}
      */
     public static function evaluate(GateStage $stage, array $metrics, array $thresholds): array
     {
+        if (in_array($stage, [GateStage::Design, GateStage::Phenotype, GateStage::Publication], true)) {
+            return ['status' => GateStatus::Pending, 'reasons' => ['Explicit approval required.'], 'complete' => false];
+        }
+
         $reasons = match ($stage) {
             GateStage::DataQuality => self::dataQuality($metrics, $thresholds),
             GateStage::CohortDiagnostics => self::cohortDiagnostics($metrics, $thresholds),
             GateStage::StudyDiagnostics => self::studyDiagnostics($metrics, $thresholds),
             GateStage::EstimationCalibration => self::calibration($metrics, $thresholds),
-            default => [],
         };
 
         return [
             'status' => $reasons === [] ? GateStatus::Passed : GateStatus::Failed,
-            'reasons' => $reasons,
+            'reasons' => $reasons ?? ['Evidence or thresholds are missing or invalid.'],
+            'complete' => $reasons !== null,
         ];
     }
 
     /**
      * @param  array<string, mixed>  $m
      * @param  array<string, mixed>  $t
-     * @return list<string>
+     * @return list<string>|null
      */
-    private static function dataQuality(array $m, array $t): array
+    private static function dataQuality(array $m, array $t): ?array
     {
-        $severe = self::num($m['severe_failed_checks'] ?? 0);
-        $max = self::num($t['max_severe_failed_checks'] ?? 0);
-
-        if ($severe > $max) {
-            return [sprintf('%d severe DQD failure(s) exceed the maximum of %d.', (int) $severe, (int) $max)];
+        $severe = $m['severe_failed_checks'] ?? null;
+        $max = $t['max_severe_failed_checks'] ?? 0;
+        if (! is_int($severe) || $severe < 0 || ! is_int($max) || $max < 0) {
+            return null;
         }
 
-        return [];
+        return $severe > $max ? ["$severe severe DQD failure(s) exceed the maximum of $max."] : [];
     }
 
     /**
      * @param  array<string, mixed>  $m
      * @param  array<string, mixed>  $t
-     * @return list<string>
+     * @return list<string>|null
      */
-    private static function cohortDiagnostics(array $m, array $t): array
+    private static function cohortDiagnostics(array $m, array $t): ?array
     {
-        $subjects = self::num($m['distinct_persons'] ?? $m['subjects'] ?? 0);
-        $min = self::num($t['min_subjects'] ?? 1);
+        $subjects = $m['distinct_persons'] ?? $m['subjects'] ?? null;
+        $min = $t['min_subjects'] ?? 1;
+        if (! is_int($subjects) || $subjects < 0 || ! is_int($min) || $min < 1) {
+            return null;
+        }
+        if (($m['role'] ?? null) === 'optional_stratum' && $subjects === 0) {
+            $reason = $m['empty_reason'] ?? null;
 
-        if ($subjects < $min) {
-            return [sprintf('Cohort has %d subject(s); the minimum is %d.', (int) $subjects, (int) $min)];
+            return is_string($reason) && trim($reason) !== '' ? [] : null;
         }
 
-        return [];
+        return $subjects < $min ? ["Cohort has $subjects subject(s). The minimum is $min."] : [];
     }
 
     /**
      * @param  array<string, mixed>  $m
      * @param  array<string, mixed>  $t
-     * @return list<string>
+     * @return list<string>|null
      */
-    private static function studyDiagnostics(array $m, array $t): array
+    private static function studyDiagnostics(array $m, array $t): ?array
     {
+        $auc = $m['ps_auc'] ?? $m['auc'] ?? null;
+        $smd = $m['max_smd_after'] ?? null;
+        $equipoise = $m['equipoise'] ?? null;
+        $maxAuc = $t['max_ps_auc'] ?? 0.80;
+        $maxSmd = $t['max_smd_after'] ?? 0.10;
+        $minEquipoise = $t['min_equipoise'] ?? 0.30;
+        if (! self::probability($auc) || ! self::finite($smd) || ! self::probability($equipoise)
+            || ! self::probability($maxAuc) || $maxAuc <= 0 || $maxAuc >= 1
+            || ! self::finite($maxSmd) || $maxSmd <= 0
+            || ! self::probability($minEquipoise) || $minEquipoise <= 0) {
+            return null;
+        }
+
         $reasons = [];
-
-        $auc = self::nullableNum($m['ps_auc'] ?? $m['auc'] ?? null);
-        $maxAuc = self::num($t['max_ps_auc'] ?? 0.80);
-        if ($auc !== null && $auc > $maxAuc) {
-            $reasons[] = sprintf('Propensity-score AUC %.3f exceeds %.2f — groups are too separable (near-complete separation).', $auc, $maxAuc);
+        if ($auc >= $maxAuc) {
+            $reasons[] = sprintf('Propensity-score AUC %.3f must be below %.3f. Groups are too separable.', $auc, $maxAuc);
         }
-
-        $smd = self::nullableNum($m['max_smd_after'] ?? null);
-        $maxSmd = self::num($t['max_smd_after'] ?? 0.10);
-        if ($smd !== null && $smd > $maxSmd) {
-            $reasons[] = sprintf('Max post-adjustment SMD %.3f exceeds %.2f — residual covariate imbalance.', $smd, $maxSmd);
+        if (abs($smd) >= $maxSmd) {
+            $reasons[] = sprintf('Maximum absolute adjusted SMD %.3f must be below %.3f.', abs($smd), $maxSmd);
         }
-
-        $equipoise = self::nullableNum($m['equipoise'] ?? null);
-        $minEquipoise = self::num($t['min_equipoise'] ?? 0.30);
-        if ($equipoise !== null && $equipoise < $minEquipoise) {
-            $reasons[] = sprintf('Equipoise %.3f is below %.2f — insufficient clinical equipoise.', $equipoise, $minEquipoise);
+        if ($equipoise < $minEquipoise) {
+            $reasons[] = sprintf('Equipoise %.3f is below %.3f.', $equipoise, $minEquipoise);
         }
 
         return $reasons;
@@ -101,32 +112,31 @@ final class GateThresholdEvaluator
     /**
      * @param  array<string, mixed>  $m
      * @param  array<string, mixed>  $t
-     * @return list<string>
+     * @return list<string>|null
      */
-    private static function calibration(array $m, array $t): array
+    private static function calibration(array $m, array $t): ?array
     {
-        $status = is_string($m['status'] ?? null) ? $m['status'] : null;
-        $informative = self::num($m['informative_negative_controls'] ?? 0);
-        $min = self::num($t['min_informative_negative_controls'] ?? 5);
-
+        $status = $m['status'] ?? null;
+        $informative = $m['informative_negative_controls'] ?? null;
+        $min = $t['min_informative_negative_controls'] ?? 25;
+        if (! in_array($status, ['completed', 'insufficient_controls'], true)
+            || ! is_int($informative) || $informative < 0 || ! is_int($min) || $min < 1) {
+            return null;
+        }
         if ($status === 'insufficient_controls' || $informative < $min) {
-            return [sprintf(
-                'Only %d informative negative control(s); empirical calibration needs at least %d.',
-                (int) $informative,
-                (int) $min,
-            )];
+            return ["Only $informative informative negative control(s). Empirical calibration needs at least $min."];
         }
 
         return [];
     }
 
-    private static function num(mixed $value): float
+    private static function finite(mixed $value): bool
     {
-        return is_numeric($value) ? (float) $value : 0.0;
+        return (is_int($value) || is_float($value)) && is_finite((float) $value);
     }
 
-    private static function nullableNum(mixed $value): ?float
+    private static function probability(mixed $value): bool
     {
-        return is_numeric($value) ? (float) $value : null;
+        return self::finite($value) && $value >= 0 && $value <= 1;
     }
 }

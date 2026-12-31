@@ -2,8 +2,11 @@
 
 namespace App\Support\Studies;
 
+use App\Enums\GateStage;
+use App\Enums\GateStatus;
 use App\Models\App\Study;
 use App\Models\App\StudyGate;
+use App\Services\Studies\Gates\GateThresholdEvaluator;
 
 /**
  * Single source of truth for whether an estimation contrast is "estimable" —
@@ -24,7 +27,8 @@ final class EstimationClearance
     public static function isCleared(array $result, Study $study): bool
     {
         foreach ($study->gates as $gate) {
-            if ($gate instanceof StudyGate && $gate->stage->value === 'study_diagnostics') {
+            if ($gate instanceof StudyGate && $gate->study_run_id === null
+                && $gate->stage === GateStage::StudyDiagnostics && $gate->gate_key === 'default') {
                 if (in_array($gate->status->value, ['overridden', 'approved'], true)) {
                     return true;
                 }
@@ -36,19 +40,8 @@ final class EstimationClearance
         }
 
         $ps = is_array($result['propensity_score'] ?? null) ? $result['propensity_score'] : [];
-        $auc = $ps['auc'] ?? null;
-        $smd = $ps['max_smd_after'] ?? null;
-        $eq = $ps['equipoise'] ?? null;
-        if (! is_numeric($auc) || ! is_numeric($smd) || ! is_numeric($eq)) {
-            return false;
-        }
 
-        $t = config('studies.gate_thresholds.study_diagnostics', []);
-        $t = is_array($t) ? $t : [];
-
-        return (float) $auc < (float) ($t['max_ps_auc'] ?? 0.80)
-            && (float) $smd < (float) ($t['max_smd_after'] ?? 0.10)
-            && (float) $eq >= (float) ($t['min_equipoise'] ?? 0.30);
+        return self::passes(GateStage::StudyDiagnostics, $ps);
     }
 
     /**
@@ -61,6 +54,15 @@ final class EstimationClearance
     {
         $calibration = is_array($result['calibration'] ?? null) ? $result['calibration'] : null;
 
-        return $calibration !== null && ($calibration['status'] ?? null) === 'completed';
+        return $calibration !== null && self::passes(GateStage::EstimationCalibration, $calibration);
+    }
+
+    /** @param array<string, mixed> $metrics */
+    private static function passes(GateStage $stage, array $metrics): bool
+    {
+        $limits = config('studies.gate_thresholds.'.$stage->value);
+
+        return is_array($limits)
+            && GateThresholdEvaluator::evaluate($stage, $metrics, $limits)['status'] === GateStatus::Passed;
     }
 }

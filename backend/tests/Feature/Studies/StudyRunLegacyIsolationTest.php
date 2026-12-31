@@ -14,6 +14,7 @@ use App\Models\App\StudyResult;
 use App\Models\App\StudyRun;
 use App\Models\App\StudyRunItem;
 use App\Models\User;
+use App\Services\Publication\ManuscriptComposer;
 use App\Services\Studies\Gates\StudyGateService;
 use App\Services\Studies\StudyResultProjector;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -107,6 +108,8 @@ it('isolates observer, backfill, review and Shiny paths from the reserved execut
     expect($projector->projectExecution($reserved))->toBe(0)
         ->and($projector->projectStudy($this->study))->toBe(0)
         ->and($this->study->results()->count())->toBe(0);
+    $document = app(ManuscriptComposer::class)->compose($this->study->fresh());
+    expect($document['manuscript_meta']['estimation_contrasts'])->toBe(0);
 
     $row = StudyResult::create([
         'study_id' => $this->study->id, 'study_analysis_id' => $link->id, 'study_run_id' => $this->run->id,
