@@ -12,6 +12,8 @@ related_code:
   - docs/lineage/operations/2026-12-31-m0-1-production-redis-recovery.md
 related_prs:
   - 383
+  - 384
+  - 385
 ---
 
 # Parthenon Completion Progress Log
@@ -22,6 +24,40 @@ Newest entry first. Every claim distinguishes what was independently verified
 from what was reported by the executing operator.
 
 ## 2026-12-31
+
+### 10:15 UTC — M0.4 draft PR #385 opened (kept open pending CI and next `main` nightly)
+
+- **M0.4 (Green `main`):** Remains **open** (unchecked in the plan) while PR
+  checks, remaining Darkstar Docker layers, and the post-merge `main` nightly
+  complete.
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 385` and
+    `gh run view 52946155407`):**
+    - Draft PR [#385](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/385)
+      (`fix/ci-r-cran-snapshot-hecate-rust` → `main`) is `OPEN` (`isDraft: true`)
+      with commits `0466dd58b` (Hecate Rust 1.95 lock + upstream pin) and
+      `e7a1e8ada` (Darkstar R 4.4 CRAN snapshot pin).
+    - Scope confirmed to exactly 3 files: `docker/hecate/Cargo.lock` (+3809/-0),
+      `docker/hecate/Dockerfile` (+16/-4), and `docker/r/Dockerfile` (+35/-28).
+    - Manual branch-only workflow run `FinnGen Tests`
+      ([52946155407](https://github.com/Acumenus-Data-Sciences/Parthenon/actions/runs/52946155407))
+      and PR checks (`Build & Push Docker Images`, `CI`, `FinnGen Tests`) are
+      `in_progress`.
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `5ef4703e-6979-42f9-aebe-a33fac335f2e`):**
+    - `docker buildx build --check` passed for both Dockerfiles.
+    - Rust 1.95.0 locked 374 dependencies at Hecate revision `945f17d3`; clean
+      Hecate release built; supplied bounded Dockerfile defaults for three cache
+      settings required by revised upstream to prevent boot crash; non-root
+      smoke against standalone synthetic Postgres 17 + Qdrant returned HTTP 200
+      on the exact Compose health check.
+    - All 17 R pins resolve and 11 R layers parse; clean Darkstar first layer
+      passed (`generics`, `nnls`, `RPostgres`, `WeightIt`, `PSweight`, `duckdb`);
+      remaining layers in progress.
+    - No deploy or production config change performed.
+- **PR #384 (`docs/completion-progress` → `docs/definitive-completion-plan`):**
+  Opened by `antigravity:9bf188ae` for initial `DOCS-completion-progress`
+  deliverables (`c718b6cba`); PR #383 remains `OPEN`, so #384 stays targeted at
+  `docs/definitive-completion-plan` until #383 merges.
 
 ### 10:02 UTC — M0.1 verified and closed; Evidence Index established
 
