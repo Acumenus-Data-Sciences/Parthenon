@@ -57,7 +57,7 @@ class StudyResultController extends Controller
      */
     public function show(Study $study, StudyResult $result): JsonResponse
     {
-        if ((int) $result->study_id !== (int) $study->id) {
+        if ($result->study_run_id !== null || (int) $result->study_id !== (int) $study->id) {
             return response()->json(['message' => 'Result does not belong to this study.'], 404);
         }
 
@@ -73,7 +73,7 @@ class StudyResultController extends Controller
      */
     public function update(Request $request, Study $study, StudyResult $result): JsonResponse
     {
-        if ((int) $result->study_id !== (int) $study->id) {
+        if ($result->study_run_id !== null || (int) $result->study_id !== (int) $study->id) {
             return response()->json(['message' => 'Result does not belong to this study.'], 404);
         }
 
@@ -117,7 +117,7 @@ class StudyResultController extends Controller
      */
     public function launchShiny(Request $request, Study $study, StudyResult $result): JsonResponse
     {
-        if ((int) $result->study_id !== (int) $study->id) {
+        if ($result->study_run_id !== null || (int) $result->study_id !== (int) $study->id) {
             return response()->json(['message' => 'Result does not belong to this study.'], 404);
         }
 

@@ -11,7 +11,10 @@ use App\Models\App\StudyAnalysis;
 use App\Models\App\StudyGate;
 use App\Models\User;
 use App\Support\EstimationResultNormalizer;
+use Closure;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * The spine of the Abby gate ledger (ADR-0020 Phase 3): auto-evaluates stage
@@ -36,8 +39,8 @@ class StudyGateService
         $thresholds = $this->thresholdsFor($stage);
         $result = GateThresholdEvaluator::evaluate($stage, $metrics, $thresholds);
 
-        return StudyGate::updateOrCreate(
-            ['study_id' => $study->id, 'stage' => $stage->value, 'gate_key' => $gateKey],
+        return $this->writeLegacy($study->id, fn (Study $locked) => $locked->gates()->updateOrCreate(
+            ['stage' => $stage->value, 'gate_key' => $gateKey],
             [
                 'status' => $result['status'],
                 'metrics_json' => $metrics + ['reasons' => $result['reasons']],
@@ -47,19 +50,17 @@ class StudyGateService
                 'decided_at' => null,
                 'override_rationale' => null,
             ],
-        );
+        ));
     }
 
     public function approve(StudyGate $gate, User $user): StudyGate
     {
-        $gate->update([
+        return $this->decideLegacy($gate, [
             'status' => GateStatus::Approved,
             'decision' => 'human',
             'decided_by' => $user->id,
             'decided_at' => now(),
         ]);
-
-        return $gate->refresh();
     }
 
     public function override(StudyGate $gate, User $user, string $rationale): StudyGate
@@ -69,22 +70,55 @@ class StudyGateService
             throw new InvalidArgumentException('A written rationale is required to override a gate.');
         }
 
-        $gate->update([
+        return $this->decideLegacy($gate, [
             'status' => GateStatus::Overridden,
             'decision' => 'human',
             'decided_by' => $user->id,
             'decided_at' => now(),
             'override_rationale' => $rationale,
         ]);
+    }
 
-        return $gate->refresh();
+    /** @param array<string, mixed> $decision */
+    private function decideLegacy(StudyGate $gate, array $decision): StudyGate
+    {
+        return $this->writeLegacy($gate->study_id, function (Study $study) use ($gate, $decision) {
+            $legacy = $study->gates()->findOrFail($gate->id);
+            $legacy->update($decision);
+
+            return $legacy;
+        });
+    }
+
+    /** @param Closure(Study): StudyGate $write */
+    private function writeLegacy(int $studyId, Closure $write): StudyGate
+    {
+        return DB::transaction(function () use ($studyId, $write) {
+            // Serialize with adoption. Inserting the first run takes a key-share
+            // lock on this FK parent, so a legacy decision cannot slip past it.
+            $study = Study::query()->lockForUpdate()->findOrFail($studyId);
+            $this->assertLegacyWritable($study);
+
+            return $write($study);
+        });
+    }
+
+    private function assertLegacyWritable(Study $study): void
+    {
+        if ($study->runs()->exists()) {
+            throw new ConflictHttpException('Historical gates are read-only. Select a study run.');
+        }
     }
 
     /**
-     * Whether work behind a gate may proceed. Always true when gating is off.
+     * Historical decisions never authorize work for a study that has adopted runs.
      */
     public function mayProceed(Study $study, GateStage $stage, string $gateKey = 'default'): bool
     {
+        if ($study->runs()->exists()) {
+            return false;
+        }
+
         if (! $this->gatingEnabled()) {
             return true;
         }
@@ -137,6 +171,7 @@ class StudyGateService
      */
     public function evaluateStudyEstimationGates(Study $study): array
     {
+        $this->assertLegacyWritable($study);
         $study->loadMissing('analyses.analysis');
 
         $diagThresholds = $this->thresholdsFor(GateStage::StudyDiagnostics);
@@ -150,6 +185,7 @@ class StudyGateService
             /** @var EstimationAnalysis|null $analysis */
             $analysis = $studyAnalysis->analysis;
             $execution = $analysis?->executions()
+                ->whereDoesntHave('studyRunItem')
                 ->where('status', 'completed')
                 ->orderByDesc('created_at')
                 ->first();
@@ -260,8 +296,7 @@ class StudyGateService
 
     public function find(Study $study, GateStage $stage, string $gateKey = 'default'): ?StudyGate
     {
-        return StudyGate::query()
-            ->where('study_id', $study->id)
+        return $study->gates()
             ->where('stage', $stage->value)
             ->where('gate_key', $gateKey)
             ->first();

@@ -54,6 +54,12 @@ class StudyOrchestratorController extends Controller
             'source_id' => ['required_if:execute,true', 'nullable', 'integer', 'exists:sources,id'],
         ]);
 
+        // The legacy relay only reads historical gates. Never dispatch work
+        // against that ledger once this study has a run.
+        if ($request->boolean('execute') && $study->runs()->exists()) {
+            return response()->json(['message' => 'Select a study run to continue execution.'], 409);
+        }
+
         /** @var User $user */
         $user = $request->user();
 

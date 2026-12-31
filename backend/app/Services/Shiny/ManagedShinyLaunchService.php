@@ -42,7 +42,7 @@ class ManagedShinyLaunchService
      */
     public function createForResult(Study $study, StudyResult $result, User $user, ?string $appKey = null, string $mode = 'embedded'): array
     {
-        if ((int) $result->study_id !== (int) $study->id) {
+        if ($result->study_run_id !== null || (int) $result->study_id !== (int) $study->id) {
             throw ValidationException::withMessages([
                 'result' => ['Result does not belong to this study.'],
             ]);
@@ -276,7 +276,7 @@ class ManagedShinyLaunchService
         $contextType = (string) ($payload['context_type'] ?? 'artifact');
 
         if ($contextType === 'result') {
-            $result = StudyResult::query()
+            $result = $study->results()
                 ->with('execution')
                 ->find((int) ($payload['result_id'] ?? 0));
 

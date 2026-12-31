@@ -11,6 +11,7 @@ use App\Services\Studies\StudyResultProjector;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Study gate ledger API (ADR-0020 Phase 3). Read the gate timeline, evaluate
@@ -55,6 +56,7 @@ class StudyGateController extends Controller
             return response()->json([
                 'data' => $rows,
                 'gating_enabled' => $this->gates->gatingEnabled(),
+                'read_only' => $study->runs()->exists(),
             ]);
         } catch (\Throwable $e) {
             return $this->errorResponse('Failed to retrieve study gates', $e);
@@ -90,7 +92,7 @@ class StudyGateController extends Controller
      */
     public function approve(Request $request, Study $study, StudyGate $studyGate): JsonResponse
     {
-        if ((int) $studyGate->study_id !== (int) $study->id) {
+        if ($studyGate->study_run_id !== null || (int) $studyGate->study_id !== (int) $study->id) {
             return response()->json(['message' => 'Gate does not belong to this study.'], 404);
         }
 
@@ -118,7 +120,7 @@ class StudyGateController extends Controller
      */
     public function override(Request $request, Study $study, StudyGate $studyGate): JsonResponse
     {
-        if ((int) $studyGate->study_id !== (int) $study->id) {
+        if ($studyGate->study_run_id !== null || (int) $studyGate->study_id !== (int) $study->id) {
             return response()->json(['message' => 'Gate does not belong to this study.'], 404);
         }
 
@@ -163,6 +165,10 @@ class StudyGateController extends Controller
 
     private function errorResponse(string $message, \Throwable $exception): JsonResponse
     {
+        if ($exception instanceof ConflictHttpException) {
+            return response()->json(['message' => $exception->getMessage()], 409);
+        }
+
         $response = [
             'error' => $message,
             'message' => $exception->getMessage(),

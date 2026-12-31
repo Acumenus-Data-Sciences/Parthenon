@@ -374,7 +374,7 @@ class StudyHtnV4 extends Command
                 : 'Instrument too weak — first-stage F '.round($firstStageF, 1).' < 10 (timely F '.($fTimely ?? '—').' / diagnosed F '.($fDiagnosed ?? '—').'). The LATE is not interpretable; R contributes only a weak-instrument caveat to the triangulation.',
         ];
 
-        $result = StudyResult::query()->where('study_id', $studyId)->where('result_type', 'instrumental_variable')->first();
+        $result = StudyResult::query()->whereNull('study_run_id')->where('study_id', $studyId)->where('result_type', 'instrumental_variable')->first();
         if ($result instanceof StudyResult) {
             $result->summary_data = $summaryData;
             $result->diagnostics = ['data_source' => 'cdm', 'interpretable' => $interpretable];
@@ -439,6 +439,7 @@ class StudyHtnV4 extends Command
         $this->info("Triangulation — assembling real O / P / R results · study {$studyId}");
 
         $rows = StudyResult::query()
+            ->whereNull('study_run_id')
             ->where('study_id', $studyId)
             ->whereIn('result_type', ['overlap_weighted_effect', 'target_trial', 'instrumental_variable', 'triangulation'])
             ->get()
@@ -574,7 +575,7 @@ class StudyHtnV4 extends Command
             'result_table' => 'bp-distribution',
         ];
 
-        $result = StudyResult::query()->where('study_id', $studyId)->where('result_type', 'bp_distribution')->first();
+        $result = StudyResult::query()->whereNull('study_run_id')->where('study_id', $studyId)->where('result_type', 'bp_distribution')->first();
         if ($result instanceof StudyResult) {
             $result->summary_data = $summaryData;
             $result->diagnostics = ['data_source' => 'cdm'];
@@ -641,7 +642,7 @@ class StudyHtnV4 extends Command
             'note' => 'Never-diagnosed '.round($neverFrac * 100, 1).'% (primary phenotype). Visit-linked and measurement-only strata have similar never-diagnosed rates — so the 90% headline is not merely a measurement-only data-feed artifact.',
         ];
 
-        $result = StudyResult::query()->where('study_id', $studyId)->where('result_type', 'phenotype_robustness')->first();
+        $result = StudyResult::query()->whereNull('study_run_id')->where('study_id', $studyId)->where('result_type', 'phenotype_robustness')->first();
         if ($result instanceof StudyResult) {
             $result->summary_data = $summaryData;
             $result->diagnostics = ['data_source' => 'cdm'];
@@ -790,6 +791,7 @@ class StudyHtnV4 extends Command
     private function persistEstimationRow(int $studyId, string $resultType, array $summaryData, array $r): void
     {
         $result = StudyResult::query()
+            ->whereNull('study_run_id')
             ->where('study_id', $studyId)
             ->where('result_type', $resultType)
             ->first();
@@ -1102,6 +1104,7 @@ class StudyHtnV4 extends Command
     private function persistStudyResult(int $studyId, array $heatmap, array $excluded = []): void
     {
         $result = StudyResult::query()
+            ->whereNull('study_run_id')
             ->where('study_id', $studyId)
             ->where('result_type', 'comorbidity_matrix')
             ->first();
