@@ -40,6 +40,25 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 17:19 UTC — M3.1 Phase 1c PR #398 updated (`661f54dc0`) with both lead review fixes
+
+- **M3.1 Phase 1c (PR [#398](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/398))
+  update:** Remains **PR open / in review** (review/merge only head `661f54dc0`
+  after CI and owner authorization).
+  - **Independently verified (`antigravity:9bf188ae`, via `gh pr view 398` at
+    17:18 UTC):** Head updated to `661f54dc0` (`fix(studies): require
+    membership for admin run reads and validate dec…`), 5 commits, 29 files,
+    0 new migrations, `OPEN`, `MERGEABLE`, hosted checks restarted (`8
+    SUCCESS`, `8 IN_PROGRESS`, `1 QUEUED`, `3 SKIPPED`, 0 failures).
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `c8ca4012-b051-4a5f-96cf-a8df1ec36913`):** Addressed both Claude review
+    points — extracted command validation into `DecideStudyRunGateRequest`,
+    enforced study membership for plain `admin` even with explicit
+    `studies.view` grant (and kept `studies.view` requirement on
+    `super-admin`), and added regression test. Full focused suite passed `312`
+    tests / `1,773` assertions with `--fail-on-skipped`; Pint, PHPStan,
+    pre-commit, and `graphify` passed.
+
 ### 17:16 UTC — M3.1 Phase 1c PR #398 opened in review (`189934eb7`, 4 commits, 28 files)
 
 - **M3.1 Phase 1c (Legacy isolation & audited run gate decisions):** Status
