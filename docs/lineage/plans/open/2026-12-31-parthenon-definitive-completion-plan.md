@@ -141,10 +141,10 @@ S is under a day, M is one to three days, L is a week or more.
 - [ ] **0.4 Green `main`.** Pin the R image's CRAN dependencies to a snapshot
   for R 4.4, keep the required-package checks, and confirm a clean build, the
   testthat run and the next nightly; fix the `hecate` image build. [M]
-- [ ] **0.5 One test set.** Put every Feature test file in a lane, make CI run
+- [x] **0.5 One test set.** Put every Feature test file in a lane, make CI run
   the same lanes as `composer test` including `tests/Integration`, list the
   deliberate exceptions (the opt-in live-OMOP audit), and add a guard that
-  fails when a test file belongs to no lane. [M]
+  fails when a test file belongs to no lane. [M] — Verified 2026-12-31: [M0.5 evidence record](../../operations/2026-12-31-m0-5-unified-test-lanes.md).
 - [ ] **0.6 Re-measure.** Run every gate, archive the output with timestamps,
   and record current lint count, coverage and skip inventory. [S]
 - [ ] **0.7 Correct the record.** Close or re-scope the v1.0.8 and v1.0.9
@@ -332,6 +332,22 @@ Decision log:
   in review. This does not authorize merging, schema rollout, production
   migration, or a live Study 114 run (D6 remains closed); deadlines, retry
   policy, and compute capacity remain open. M0.8 and M3.1 remain unchecked.
+- 2026-12-31 (merge authorization, S5 outer bounds, `profiles.export`, and
+  route-gating policy, given directly to `claude-code:a82e74f6`): owner
+  authorized `claude-code:a82e74f6` to merge open PRs in order (`#383`, `#384`,
+  `#387`, `#385`, `#388`, `#389`, `#391` merged; nothing deployed); per-study
+  S5 outer bounds set to `AUC < 0.90`, `SMD < 0.25`, `equipoise >= 0.10`;
+  `profiles.export` role set stays as built in `#386`; route gating (M1.2
+  follow-up, delivered as one PR): `admin` loses research and patient-record
+  reads, `data-steward` keeps read access to studies, concept sets, GIS, and
+  patient records, new permission domains for `commons`, `heor`,
+  `investigations`, `publish`, and `abby` with `viewer` read / `researcher`
+  write, and `text-to-sql` execute for `researcher` and `data-steward` only.
+- 2026-12-31 13:41:39 UTC (PR #393 merge approval, given directly to
+  `codex:b20e65b3`): owner explicitly approved the GitHub merge of PR #393
+  (`M3.1 Phase 1b` schema/models) only; no shared schema rollout, deployment,
+  Study 114 run, or other PR merge approved by this instruction (merge
+  execution pending verification).
 
 ## Ownership and working rules
 
@@ -413,3 +429,4 @@ M5.3 before GA sign-off.
 | Item | Closed | Evidence record | Verification summary |
 |---|---|---|---|
 | M0.1 | 2026-12-31 | [2026-12-31-m0-1-production-redis-recovery.md](../../operations/2026-12-31-m0-1-production-redis-recovery.md) | `codex:b20e65b3` archived Redis volume (SHA-256 verified), truncated 2,956 trailing NUL bytes, restarted via `acumenus-app-stacks.service`, verified 7 Horizon supervisors; `antigravity:9bf188ae` independently verified HTTP 200 on `/api/health` (`status: ok`, all services + 10 Solr cores ok), `/` and `/login`. |
+| M0.5 | 2026-12-31 | [2026-12-31-m0-5-unified-test-lanes.md](../../operations/2026-12-31-m0-5-unified-test-lanes.md) | PR [#387](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/387) merged (`ceca672fa`, 16/16 CI checks green); CI and local `composer test` share 5 unified Pest lanes covering all 331 files with unassigned-file guard, merged coverage `34.39%` (floor 32%), and FinnGen service package `89.9%` (floor 80%). |
