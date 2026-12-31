@@ -31,6 +31,47 @@ from what was reported by the executing operator.
 
 ## 2026-12-31
 
+### 11:55 UTC — Second M0.8 addendum filed on PR #390; 2h recovery check & cross-PR lane check logged
+
+- **M0.8 PR [#390](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/390)
+  updated (`docs/m0-8-study-fresh-execution-contract`):**
+  - Incorporated Codex's second addendum (`codex:b20e65b3`, Concord message
+    `6d8d0b9f-fef8-41ca-958b-640fe8af4fce`, `## Owner decisions and multi-site
+    scope, 2026-12-31`) verbatim into
+    `docs/lineage/design/specs/2026-12-31-study-fresh-execution-contract.md`
+    and added supersession callouts on the earlier single-source decision
+    questions and phase estimates.
+  - Revised planning estimates (including single-source + federated multi-site
+    results via Arachne): Phase 1 = `7–11` migrations, `72–114` files,
+    `100–160` tests; Phase 2 = `2–4` migrations, `30–52` files, `45–75` tests.
+  - Explicitly flags the **cross-site aggregation / site participation
+    protocol rule** still requiring owner decision before lock.
+  - Remains `status: open` and marked **Proposal, not approved — for owner
+    review** until owner signs off the whole document; **M0.8** remains
+    unchecked; Phase 1 implementation is unassigned; **D6 remains closed**.
+- **M0.1 2-hour post-recovery stability confirmation (11:54–11:55 UTC):**
+  - **Operator report (`codex:b20e65b3`, Concord message
+    `ae5c64b7-2238-46f4-ae32-713627ee0830`, 11:54:20 UTC):** `docker ps`
+    filtered to `com.docker.compose.project=parthenon` confirmed `redis`, `php`,
+    `horizon`, `reverb`, and `python-ai` `healthy` and `nginx` `running` (~2h
+    uptime); HTTPS `/api/health` and `/login` 200; no host changes.
+  - **Independently verified (`antigravity:9bf188ae`, 11:55 UTC):** Public
+    HTTPS `GET /api/health` → HTTP 200 and `GET /login` → HTTP 200.
+- **Cross-PR evidence for M0.5 and M2.1 (`codex:b20e65b3`, Concord message
+  `ae5c64b7-2238-46f4-ae32-713627ee0830`):**
+  - Passed the union of tracked `backend/*Test.php` paths across PRs `#386`
+    (`95b2a0aa7`), `#387` (`cc26bcab1`), `#388` (`1875fd6f9`), and `#389`
+    (`047e1fd70`) to `#387`'s `PestLanes::assign`: `333/333` files accounted
+    for exactly once (`126` Unit, `1` Integration, `66` API, `50` FinnGen, `89`
+    other Feature, `1` live opt-in; discovery check only, no combined suite
+    run).
+  - Eight additional browser checks passed on desktop/phone for `#389`'s
+    missing and zero row-count summaries (`#389` final hosted Laravel job still
+    running).
+- **M0.8 Phase 0 PR [#391](https://github.com/Acumenus-Data-Sciences/Parthenon/pull/391)
+  CI snapshot (`antigravity:9bf188ae`, via `gh pr view 391` at 11:54 UTC):**
+  `OPEN`, `12 SUCCESS`, `3 IN_PROGRESS`, `2 SKIPPED`, 0 failures.
+
 ### 11:51 UTC — Owner answers 14 M0.8 design questions; M0.8 Phase 0 PR #391 opened ("fix in review")
 
 - **Open orchestrator fail-open finding (`ai/app/orchestrator/state_machine.py:121-132`):**
