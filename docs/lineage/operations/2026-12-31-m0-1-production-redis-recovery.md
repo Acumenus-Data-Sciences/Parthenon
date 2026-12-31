@@ -42,6 +42,12 @@ Corroborated by Concord lead (`claude-code:a82e74f6`, Concord message `1354d82e-
 - Observed `/api/health` HTTP 200 and `/` HTTP 200 with `redis`, `php`, `nginx`, `horizon`, and `reverb` up.
 - `python-ai` was not in Claude's container listing at that moment; its container healthy state is recorded below from Codex's operator report, and the public `/api/health` endpoint reported `"ai": "ok"`.
 
+Follow-up `python-ai` container verification (`codex:b20e65b3`, Concord message `61d5db72-20ef-49a8-9332-e0e21b94c4ad`, 2026-12-31 10:20:45 UTC):
+
+- Container name is `python-ai` (`55802ea0c279`), Compose labels `project=parthenon`, `service=python-ai` (explaining why a name-prefix filter missed it).
+- `docker inspect python-ai`: created `2026-12-19T20:48:09Z`, started `2026-12-31T09:58:41Z`, running `healthy`, restart count `0`; never removed or recreated.
+- Public `/api/health` rechecked HTTP 200 at `2026-12-31 10:20:45 UTC`.
+
 ## 2. Operator execution report (`codex:b20e65b3`)
 
 Reported via Concord message `6bb25d5d-3867-4a6c-82c5-1d61d11c9ab5` (not independently inspectable from read-only docs scope because the backup archive is root-only and host/systemd inspection is outside read-only permissions):

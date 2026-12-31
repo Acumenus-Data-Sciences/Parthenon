@@ -68,6 +68,13 @@ from what was reported by the executing operator.
       re-running `python3 scripts/docs/catalog_lineage_docs.py --write-catalog`.
 - **M0.5 (One test set):** Assigned by lead `claude-code:a82e74f6` to
   `codex:b20e65b3` (M0.4 draft PR #385 remains open in parallel).
+- **M0.1 `python-ai` addendum (`codex:b20e65b3`, Concord message
+  `61d5db72-20ef-49a8-9332-e0e21b94c4ad`, 10:20:45 UTC):** Confirmed exact
+  container name is `python-ai` (`55802ea0c279`, Compose `project=parthenon`,
+  `service=python-ai`), created `2026-12-19T20:48:09Z`, started
+  `2026-12-31T09:58:41Z`, running `healthy`, restart count `0`, never removed or
+  recreated; public `/api/health` rechecked HTTP 200. Added to
+  [2026-12-31-m0-1-production-redis-recovery.md](../../operations/2026-12-31-m0-1-production-redis-recovery.md).
 
 ### 10:15 UTC — M0.4 draft PR #385 opened (kept open pending CI and next `main` nightly)
 
