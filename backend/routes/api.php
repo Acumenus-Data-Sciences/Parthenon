@@ -149,6 +149,7 @@ use App\Http\Controllers\Api\V1\StudyMilestoneController;
 use App\Http\Controllers\Api\V1\StudyOrchestratorController;
 use App\Http\Controllers\Api\V1\StudyPackageController;
 use App\Http\Controllers\Api\V1\StudyResultController;
+use App\Http\Controllers\Api\V1\StudyRunGateController;
 use App\Http\Controllers\Api\V1\StudySiteController;
 use App\Http\Controllers\Api\V1\StudyStatsController;
 use App\Http\Controllers\Api\V1\StudySynthesisController;
@@ -922,6 +923,16 @@ Route::prefix('v1')->group(function () {
                 ->middleware('permission:studies.edit');
             Route::post('gates/{studyGate}/override', [StudyGateController::class, 'override'])
                 ->middleware('permission:studies.edit');
+
+            // StudyRun validates the UUID during scoped model binding, after auth.
+            Route::scopeBindings()->prefix('runs/{run}/gates')->group(function () {
+                Route::get('/', [StudyRunGateController::class, 'index'])
+                    ->middleware('permission:studies.view');
+                Route::post('{gateId}/approve', [StudyRunGateController::class, 'approve'])
+                    ->whereNumber('gateId')->middleware('permission:studies.edit');
+                Route::post('{gateId}/override', [StudyRunGateController::class, 'override'])
+                    ->whereNumber('gateId')->middleware('permission:studies.edit');
+            });
 
             // Deterministic protocol-to-publication orchestrator (ADR-0020 Phase 5)
             Route::post('orchestrate', [StudyOrchestratorController::class, 'orchestrate'])
