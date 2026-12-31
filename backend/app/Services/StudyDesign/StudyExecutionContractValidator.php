@@ -23,12 +23,12 @@ final class StudyExecutionContractValidator
 
     private const S6 = ['min_informative_negative_controls' => 25];
 
-    // Provisional limits for study-specific overrides pending the owner's bounds.
-    private const PS_AUC_EXCLUSIVE_CEILING = 1.0;
+    // Outer bounds for study-specific S5 limits, owner decision 2026-12-31.
+    private const PS_AUC_EXCLUSIVE_CEILING = 0.90;
 
-    private const EQUIPOISE_EXCLUSIVE_FLOOR = 0.0;
+    private const ADJUSTED_SMD_EXCLUSIVE_CEILING = 0.25;
 
-    private const MAX_ADJUSTED_SMD = 0.20;
+    private const EQUIPOISE_INCLUSIVE_FLOOR = 0.10;
 
     private const MIN_RATIONALE_LENGTH = 10;
 
@@ -91,8 +91,8 @@ final class StudyExecutionContractValidator
             "$field.cross_site_rule" => 'required|string|in:all_required_sites',
             "$field.s5" => 'sometimes|array:max_ps_auc,max_smd_after,min_equipoise,rationale',
             "$field.s5.max_ps_auc" => ['bail', 'sometimes', $limit, 'numeric', 'gt:0', 'lt:'.self::PS_AUC_EXCLUSIVE_CEILING],
-            "$field.s5.max_smd_after" => ['bail', 'sometimes', $limit, 'numeric', 'gt:0', 'max:'.self::MAX_ADJUSTED_SMD],
-            "$field.s5.min_equipoise" => ['bail', 'sometimes', $limit, 'numeric', 'gt:'.self::EQUIPOISE_EXCLUSIVE_FLOOR, 'max:1'],
+            "$field.s5.max_smd_after" => ['bail', 'sometimes', $limit, 'numeric', 'gt:0', 'lt:'.self::ADJUSTED_SMD_EXCLUSIVE_CEILING],
+            "$field.s5.min_equipoise" => ['bail', 'sometimes', $limit, 'numeric', 'min:'.self::EQUIPOISE_INCLUSIVE_FLOOR, 'max:1'],
             "$field.s5.rationale" => $rationale,
             "$field.s6" => 'sometimes|array:min_informative_negative_controls,rationale',
             "$field.s6.min_informative_negative_controls" => ['sometimes', 'integer', 'min:1', static function (string $name, mixed $value, \Closure $fail): void {

@@ -60,11 +60,14 @@ it('accepts documented overrides and explicitly enumerated sites', function () {
         ->and($contract['required_site_ids'])->toBe([21, 42]);
 });
 
-it('accepts the inclusive SMD ceiling with a ten-character explanation', function () {
+it('accepts limits just below both ceilings and at the inclusive equipoise floor with a ten-character explanation', function () {
     $draft = $this->contract;
-    $draft['s5'] = ['max_smd_after' => 0.20, 'rationale' => '  Study rule  '];
+    $draft['s5'] = ['max_ps_auc' => 0.8999, 'max_smd_after' => 0.2499, 'min_equipoise' => 0.10, 'rationale' => '  Study rule  '];
     $contract = $this->validator->validate($draft);
-    expect($contract['s5']['max_smd_after'])->toBe(0.20)->and($contract['s5']['rationale'])->toBe('Study rule');
+    expect($contract['s5']['max_ps_auc'])->toBe(0.8999)
+        ->and($contract['s5']['max_smd_after'])->toBe(0.2499)
+        ->and($contract['s5']['min_equipoise'])->toBe(0.10)
+        ->and($contract['s5']['rationale'])->toBe('Study rule');
 });
 
 it('identifies the exact invalid contract field', function (string $path, mixed $value, string $error) {
@@ -107,7 +110,10 @@ it('identifies the exact invalid contract field', function (string $path, mixed 
     'short rationale' => ['s6', ['min_informative_negative_controls' => 5, 'rationale' => '123456789'], 's6.rationale'],
     'disabled separation limit' => ['s5', ['max_ps_auc' => 1, 'rationale' => 'Synthetic design'], 's5.max_ps_auc'],
     'disabled equipoise limit' => ['s5', ['min_equipoise' => 0, 'rationale' => 'Synthetic design'], 's5.min_equipoise'],
-    'SMD beyond provisional ceiling' => ['s5', ['max_smd_after' => 0.2001, 'rationale' => 'Synthetic design'], 's5.max_smd_after'],
+    'AUC at exclusive ceiling' => ['s5', ['max_ps_auc' => 0.90, 'rationale' => 'Synthetic design'], 's5.max_ps_auc'],
+    'SMD at exclusive ceiling' => ['s5', ['max_smd_after' => 0.25, 'rationale' => 'Synthetic design'], 's5.max_smd_after'],
+    'SMD above ceiling' => ['s5', ['max_smd_after' => 0.2501, 'rationale' => 'Synthetic design'], 's5.max_smd_after'],
+    'equipoise below inclusive floor' => ['s5', ['min_equipoise' => 0.0999, 'rationale' => 'Synthetic design'], 's5.min_equipoise'],
     'excessive AUC' => ['s5.max_ps_auc', 1.01, 's5.max_ps_auc'],
     'zero balance limit' => ['s5.max_smd_after', 0, 's5.max_smd_after'],
     'negative equipoise' => ['s5.min_equipoise', -0.01, 's5.min_equipoise'],
